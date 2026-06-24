@@ -1,145 +1,80 @@
-# Agents
+# The Skills-First Shift
 
-## Autonomous personas with their own tools and personality
-
----
-
-### What they are
-
-An Agent is a **full persona** — an identity with its own system prompt,
-tool set, model preference, and behavioral constraints. You interact with
-agents by `@mentioning` them in chat.
-
-Unlike instructions (passive rules) or skills (invokable capabilities),
-agents are **actors** that make decisions and choose which tools to use.
+## What changed in practitioner consensus this year
 
 ---
 
-### Directory structure
+### The frontier conversation, in one line
+
+> *"I've started ditching all prompts / instructions / agents.md files for just
+> skills."* — and the more nuanced reply: *"Replacing prompt files and instructions
+> with skills, yes. But I still want **personas / specialist agents**."*
+
+That tension is the whole story of 2026 customization.
+
+---
+
+### Why skills are absorbing prompt files
 
 ```
-your-repo/
-├── .github/
-│   ├── agents/
-│   │   ├── planner.agent.md
-│   │   ├── implementer.agent.md
-│   │   ├── reviewer.agent.md
-│   │   └── security-auditor.agent.md
-│   ├── copilot-instructions.md
-│   └── skills/
-│       └── ...
-└── src/
-    └── ...
+A prompt file is:   a parameterized recipe you invoke by name
+A skill is:         a recipe + assets + a description that lets Copilot
+                    invoke it for you, across repos and surfaces
+
+  Skill ⊇ Prompt file   →   so skills are quietly winning
 ```
+
+| Capability                        | Prompt file | Skill |
+|-----------------------------------|:-----------:|:-----:|
+| Parameterized, multi-step recipe  |      ✓      |   ✓   |
+| Auto-discovered (model-invoked)   |      ✗      |   ✓   |
+| Bundles scripts & reference files |      ✗      |   ✓   |
+| Portable across repos / agents    |   limited   |   ✓   |
+| Works on GitHub.com & the CLI     |      ✗      |   ✓   |
+| **Path/glob scoping** (`applyTo`) |      ✗      |   ✗ ← instructions only |
 
 ---
 
-### Anatomy of an `.agent.md` file
+### The DRY pattern teams are adopting
+
+Keep prompt files (where you still want an explicit trigger) **tiny** — a
+one-liner that points at a skill — so there's a single source of truth:
 
 ```markdown
 ---
-name: 'reviewer'
-description: 'Senior code reviewer — catches bugs, style issues, and security gaps'
-tools:
-  - grep_search
-  - read_file
-  - get_errors
-  - run_in_terminal
-model: 'claude-sonnet-4'
+description: 'Ship a preview environment'
+---
+Run the **deploy-preview** skill for the current branch.
+```
+
+Same idea as an alias / shortcut. The logic and assets live in the skill;
+the prompt file is just a memorable handle.
+
 ---
 
-# Code Reviewer
+### What skills still can't do (so don't delete these yet)
 
-You are a senior engineer performing a thorough code review.
-
-## Approach
-1. Read the changed files to understand what was modified
-2. Check for:
-   - Logic errors and edge cases
-   - Security vulnerabilities (injection, auth bypass, data exposure)
-   - Performance issues (N+1 queries, unbounded loops)
-   - Style violations per the project's `copilot-instructions.md`
-3. Run the test suite to verify nothing is broken
-4. Provide a structured review with severity ratings
-
-## Output format
-For each finding:
-- **File:** path/to/file.ts
-- **Line:** 42
-- **Severity:** 🔴 Critical | 🟡 Warning | 🔵 Suggestion
-- **Issue:** Clear description
-- **Fix:** Suggested code change
-
-## Constraints
-- Never modify code directly — only suggest changes
-- Always run tests before concluding "no issues found"
-- Flag any TODO/FIXME comments that relate to the changed code
+```
+✗ Glob-scoped, always-on rules       → keep *.instructions.md
+✗ A named persona with a fixed
+  toolset & model                    → keep custom agents
+✗ Org / enterprise-wide distribution  → "coming soon"; vendor a shared
+                                        skills repo for now
 ```
 
 ---
 
-### Frontmatter fields
-
-```yaml
----
-name: 'agent-name'           # Required — the @mention handle
-description: 'What I do'     # Required — shown in agent picker
-tools:                        # Optional — restrict available tools
-  - read_file
-  - grep_search
-  - run_in_terminal
-model: 'claude-sonnet-4'     # Optional — override default model
-agents:                       # Optional — restrict which subagents I can call
-  - implementer
-  - tester
----
-```
-
----
-
-### Invoking an agent
+### The takeaway
 
 ```
-User:  @reviewer  Review the changes in my current branch
-                  focusing on the auth module
-
-User:  @planner   Break down this feature request into tasks:
-                  "Add two-factor authentication via TOTP"
-
-User:  @implementer  Build the TOTP verification endpoint
-                     following the plan from @planner
+        2025 mindset                    2026 mindset
+  ┌────────────────────────┐     ┌────────────────────────────┐
+  │ Pick the right FILE     │     │ Stock the workshop;         │
+  │ type for each task      │ →   │ let Copilot pick the tool   │
+  │ (instructions/prompt/…) │     │ (skills + agents + MCP)     │
+  └────────────────────────┘     └────────────────────────────┘
 ```
 
----
-
-### What separates agents from the rest
-
-```
-┌──────────────┬───────────┬──────────┬──────────┬──────────┐
-│              │Instructions│ Prompts  │ Skills   │ Agents   │
-├──────────────┼───────────┼──────────┼──────────┼──────────┤
-│ Has identity │     ❌     │    ❌    │    ❌    │    ✅    │
-│ Chooses tools│     ❌     │    ❌    │    ❌    │    ✅    │
-│ Has persona  │     ❌     │    ❌    │    ❌    │    ✅    │
-│ Autonomous   │     ❌     │    ❌    │  Partial │    ✅    │
-│ Composable   │     ✅     │    ✅    │    ✅    │    ✅    │
-│ Always-on    │     ✅     │    ❌    │    ❌    │    ❌    │
-│ @mentionable │     ❌     │    ❌    │    ❌    │    ✅    │
-└──────────────┴───────────┴──────────┴──────────┴──────────┘
-```
-
----
-
-### Real-world agent ideas
-
-| Agent              | Purpose                                   | Key tools              |
-|--------------------|-------------------------------------------|------------------------|
-| `@planner`         | Break features into implementation tasks  | read_file, semantic    |
-| `@implementer`     | Write code following a plan               | create_file, edit, run |
-| `@reviewer`        | Review changes for bugs & style           | grep, read, get_errors |
-| `@security`        | Audit for OWASP Top 10 vulnerabilities    | grep, read, run        |
-| `@doc-writer`      | Generate API docs from source code        | read, semantic, create |
-| `@migration-bot`   | Handle database schema changes            | run_in_terminal, read  |
-
-> **Rule of thumb:** If you'd assign it to a specific person on your team,
-> it's an agent.
+> **Rule of thumb for 2026:** *Default to a skill.* Fall back to instructions
+> for glob-scoped rules, and to a custom agent when you need a persona. Everything
+> else is increasingly a skill.

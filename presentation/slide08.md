@@ -1,138 +1,80 @@
-# The Spectrum
+# Sub-Agents
 
-## Putting it all together — from passive to autonomous
-
----
-
-### The full picture
-
-```
-  Passive                                                    Autonomous
-  (rules)                                                    (actors)
-    │                                                            │
-    ▼                                                            ▼
-┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐
-│          │  │          │  │          │  │          │  │          │
-│ Instruc- │→ │ Prompt   │→ │ Skills   │→ │ Agents   │→ │Sub-Agents│
-│ tions    │  │ Files    │  │          │  │          │  │          │
-│          │  │          │  │          │  │          │  │          │
-└──────────┘  └──────────┘  └──────────┘  └──────────┘  └──────────┘
-    │              │              │              │              │
-  Always-on     On-demand     Invokable      Identity      Delegation
-  Guardrails    Recipes       Capability     + Tools       + Isolation
-```
+## Delegation with isolation — a runtime process, not a file
 
 ---
 
-### Side-by-side comparison
+### What they are (corrected for 2026)
 
-| Dimension         | Instructions          | Prompt Files       | Skills              | Agents             | Sub-Agents          |
-|-------------------|-----------------------|--------------------|---------------------|--------------------|---------------------|
-| **Activation**    | Automatic             | `/` slash command  | Agent-selected      | Agent dropdown     | Agent-spawned       |
-| **Persistence**   | Permanent per repo    | Permanent per repo | Permanent per repo  | Permanent per repo | Ephemeral per task  |
-| **Scope**         | Broad (all requests)  | Narrow (one task)  | Narrow (one ability)| Broad (persona)    | Narrow (sub-task)   |
-| **Identity**      | None                  | None               | None                | Yes — persona      | Yes — inherited     |
-| **Tools**         | No                    | Can reference       | Can use scripts     | Own tool set       | Own tool set        |
-| **Context**       | Injected into host    | Injected into host | Loaded on use       | Own context        | Isolated context    |
-| **File**          | `*.instructions.md`  | `*.prompt.md`      | `SKILL.md`          | `*.agent.md`       | Same `*.agent.md`   |
-| **Composable**    | Stacks with others    | Chains agents      | Used by agents      | Can spawn subs     | Can nest further    |
+A sub-agent is a **separate agent the main agent spawns** to handle delegated work
+in an **isolated context**. Per GitHub's cheat sheet, a subagent is **N/A as a
+file** — it's a *runtime process*, not something you configure on disk.
+
+> **Trigger:** Automatic (the main agent delegates), or **reference a subagent
+> directly in your prompt** · **Best for:** complex subtasks that should run in
+> isolation from the main agent — codebase research, running a test suite.
+
+> **Nuance:** A custom agent *file* can define a persona that gets used **as** a
+> subagent. The file is the persona; "subagent" is the *role it plays* when
+> another agent calls it. The delegation itself is runtime.
 
 ---
 
-### The nesting relationship
+### How it works
 
 ```mermaid
 graph TD
-    subgraph "Always Active"
-        INS[Instructions<br/>copilot-instructions.md<br/>*.instructions.md]
-    end
+    U[You] -->|"@planner build auth"| P[Planner Agent]
+    P -->|spawns / isolated context| I[Implementer Sub-Agent]
+    P -->|spawns / isolated context| T[Tester Sub-Agent]
+    P -->|spawns / isolated context| R[Reviewer Sub-Agent]
+    I -->|summary only| P
+    T -->|summary only| P
+    R -->|summary only| P
+    P -->|final synthesis| U
 
-    subgraph "User-Invoked"
-        PF[Prompt Files<br/>.prompt.md]
-        AG[Agents<br/>.agent.md]
-    end
-
-    subgraph "Agent-Invoked"
-        SK[Skills<br/>SKILL.md]
-        SA[Sub-Agents<br/>.agent.md]
-    end
-
-    INS -.->|"injected into"| AG
-    INS -.->|"injected into"| PF
-    PF -->|"can reference"| AG
-    AG -->|"can invoke"| SK
-    AG -->|"can spawn"| SA
-    SA -->|"can invoke"| SK
-    SA -->|"can spawn"| SA
-
-    style INS fill:#4285f4,color:#fff
-    style PF fill:#fbbc04,color:#000
-    style SK fill:#34a853,color:#fff
-    style AG fill:#ea4335,color:#fff
-    style SA fill:#ea4335,color:#fff
+    style U fill:#333,color:#fff
+    style P fill:#1a73e8,color:#fff
+    style I fill:#34a853,color:#fff
+    style T fill:#34a853,color:#fff
+    style R fill:#34a853,color:#fff
 ```
 
-Key insight: **Instructions flow DOWN into everything.** They're the
-constitution that all agents, prompt files, and skills inherit.
+**You talk to the planner. The planner delegates. You get the result.**
 
 ---
 
-### Decision flow — "which one do I need?"
+### Why isolation matters
 
+Without sub-agents (one shared context):
 ```
-START: I want to customize Copilot's behavior
-  │
-  ├─ Is this a rule that should ALWAYS apply?
-  │    YES → Instructions (.instructions.md / copilot-instructions.md)
-  │
-  ├─ Is this a repeatable recipe I'll invoke by name?
-  │    YES → Prompt File (.prompt.md)
-  │
-  ├─ Is this a capability an agent should have?
-  │    YES → Skill (SKILL.md)
-  │
-  ├─ Does it need its own identity, tools, or persona?
-  │    YES → Agent (.agent.md)
-  │
-  └─ Does an agent need to delegate focused work with isolation?
-       YES → Sub-Agent (same .agent.md, spawned by another agent)
+[feature reqs] [500 lines of code] [test output] [lint errors]
+[review notes] [doc changes] …  → context gets noisy, focus drops
 ```
+
+With sub-agents (isolated contexts):
+```
+Implementer:  [feature reqs] [relevant source files]
+Tester:       [feature reqs] [implementation diff]
+Reviewer:     [implementation diff] [test results]
+              → each sees only what it needs. Focused. Accurate.
+```
+
+This is **context engineering**: the parent keeps a clean working set and only
+absorbs each sub-agent's *summary*, not its full transcript.
 
 ---
 
-### Real-world layering example
+### Where you'll see sub-agents
 
 ```
-Project: E-commerce platform
-│
-├── Instructions (always-on)
-│   ├── "Use TypeScript strict mode"
-│   ├── "All prices in cents (integer), never floats"
-│   ├── "Run lint + tests before any commit"
-│   └── "Follow OpenAPI 3.1 for API specs"
-│
-├── Prompt Files (on-demand recipes)
-│   ├── #new-product-endpoint   → scaffolds CRUD for a product type
-│   ├── #add-payment-method     → wires up a new payment provider
-│   └── #setup-feature-flag     → creates flag + A/B test scaffold
-│
-├── Skills (composable capabilities)
-│   ├── generate-openapi        → builds spec from route handlers
-│   ├── create-migration        → diffs schema and writes SQL
-│   └── deploy-preview          → spins up ephemeral environment
-│
-├── Agents (personas)
-│   ├── @architect              → designs system-level changes
-│   ├── @implementer            → writes code following designs
-│   ├── @security               → audits for vulnerabilities
-│   └── @release-manager        → coordinates deploy pipeline
-│
-└── Sub-Agents (delegated work)
-    └── @architect delegates:
-        ├── @implementer → "Build the payment service"
-        ├── @implementer → "Build the notification service"
-        └── @security    → "Audit both services"
+✓ VS Code agent mode        ✓ Copilot CLI
+✓ JetBrains (preview)        ✗ Visual Studio (not yet)
 ```
 
-> **The concepts are layers, not alternatives.** A mature project uses
-> all five — each at the right level of abstraction.
+The GitHub **Copilot App** leans into this hard: parallel **sessions**, each in
+its own branch + worktree, are delegation made visible (more on that later).
+
+> **Rule of thumb:** Same as before — *CC someone on the email* (share context)
+> vs. *file them a separate ticket* (spawn a sub-agent). The difference is
+> isolation, and isolation is what keeps quality high as tasks grow.

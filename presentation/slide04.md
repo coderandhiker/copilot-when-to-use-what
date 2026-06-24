@@ -6,29 +6,16 @@
 
 ### What they are
 
-Prompt files are `.prompt.md` files that act like **saved recipes**. Unlike
-instructions (which are always-on), prompt files are **invoked explicitly** via
-`/` slash command in chat. They can wire in tools, reference agents, and define
-multi-step workflows.
+Prompt files are `.prompt.md` files — **saved recipes** you invoke explicitly via
+the chat prompt picker or by referencing them. They take input variables, so you
+run the same task with different inputs each time.
 
-> **Status:** Public preview — VS Code, Visual Studio, and JetBrains
+> **Trigger:** Manual (reference in chat / prompt picker) ·
+> **Best for:** focused, single tasks you run once with different inputs.
 
----
-
-### Directory structure
-
-```
-your-repo/
-├── .github/
-│   ├── prompts/
-│   │   ├── new-api-endpoint.prompt.md
-│   │   ├── refactor-to-hooks.prompt.md
-│   │   ├── write-migration.prompt.md
-│   │   └── review-pr.prompt.md
-│   └── copilot-instructions.md
-└── src/
-    └── ...
-```
+> **Status & reach:** Supported in VS Code & Visual Studio (GA), preview in
+> JetBrains and Xcode. **Not** on GitHub.com or the CLI — there, the same job is
+> done by **skills**. (See the IDE & surface matrix later.)
 
 ---
 
@@ -36,125 +23,65 @@ your-repo/
 
 ```markdown
 ---
-name: 'New API Endpoint'
 description: 'Scaffold a complete REST endpoint with validation, handler, and test'
-tools:
-  - run_in_terminal
-  - file_search
-  - grep_search
+tools: ['runInTerminal', 'search', 'edit']
 ---
 
 # New API Endpoint
 
 ## Inputs
-- **Resource name:** ${input:resource}  (e.g., "users", "orders")
-- **HTTP method:** ${input:method}      (e.g., GET, POST, PUT, DELETE)
+- **Resource name:** ${input:resource}   (e.g., "users", "orders")
+- **HTTP method:**   ${input:method}     (e.g., GET, POST, PUT, DELETE)
 
 ## Steps
-
-1. Create `src/routes/${resource}.ts` with:
-   - A Zod schema for request validation
-   - An Express handler that validates input and calls the service layer
-   - Proper error handling returning RFC 9457 Problem Details
-
-2. Create `src/routes/${resource}.test.ts` with:
-   - Happy-path test
-   - Validation-failure test (400)
-   - Not-found test (404) if applicable
-
-3. Register the route in `src/routes/index.ts`
-
-4. Run `npm run lint` and `npm test` to verify everything passes
+1. Create `src/routes/${resource}.ts` with a Zod schema, an Express handler
+   that validates input and calls the service layer, and RFC 9457 errors.
+2. Create `src/routes/${resource}.test.ts` (happy-path, 400, 404).
+3. Register the route in `src/routes/index.ts`.
+4. Run `npm run lint` and `npm test` to verify.
 
 ## Template
-Use the pattern established in `src/routes/health.ts` as a reference.
+Use the pattern in `src/routes/health.ts` as a reference.
 ```
 
 ---
 
 ### Invoking a prompt file
 
-In VS Code chat, type `/` and select the prompt:
+In chat, open the prompt picker and choose it (or reference it directly):
 
 ```
-User:  /new-api-endpoint
-
-       resource: products
-       method: POST
+/new-api-endpoint   resource: products   method: POST
 ```
 
-Copilot picks up the prompt file, fills in the variables, and executes the
-multi-step plan — creating files, running tests, and fixing lint errors.
+Copilot fills in the variables and executes the multi-step plan — creating files,
+running tests, and fixing lint errors.
 
 ---
 
 ### Context variables
 
-Prompt files support built-in context variables using `${variableName}` syntax:
-
 | Category    | Variables                                                              |
 |-------------|------------------------------------------------------------------------|
 | Workspace   | `${workspaceFolder}`, `${workspaceFolderBasename}`                     |
 | Selection   | `${selection}`, `${selectedText}`                                      |
-| File        | `${file}`, `${fileBasename}`, `${fileDirname}`,                       |
-|             | `${fileBasenameNoExtension}`                                           |
+| File        | `${file}`, `${fileBasename}`, `${fileDirname}`                         |
 | User input  | `${input:varName}`, `${input:varName:placeholder}`                     |
 
-```markdown
-## Context
-- Current file: ${file}
-- Working directory: ${workspaceFolder}
-- Selected code:
-${selection}
-
-## Task
-Refactor the ${input:component} component to use ${input:pattern:"e.g. hooks"}
-```
-
-> `${input:x}` prompts the user for a value when the prompt file runs.
-> The other variables are filled in automatically from editor state.
+> `${input:x}` prompts the user when the file runs; the rest are filled from
+> editor state.
 
 ---
 
-### Prompt files with agent references
+### The honest 2026 take
 
-```markdown
----
-name: 'Full Feature Implementation'
-description: 'End-to-end feature: design, implement, test, document'
-agent: 'planner'
-tools:
-  - agent
----
+Inside GitHub, many practitioners have started **collapsing prompt files into
+skills** — because a skill does everything a prompt file does *and* is
+auto-discovered, portable across repos, and works on GitHub.com and the CLI.
 
-# Full Feature Implementation
+A popular pattern (next slide): keep prompt files **tiny** — one line that
+"calls" a skill — so you stay DRY and don't retype "run the X skill."
 
-1. Ask @designer to review the requirements and propose a design
-2. Ask @implementer to build it following the design
-3. Ask @tester to write and run comprehensive tests
-4. Summarize what was built and any open items
-```
-
----
-
-### Instructions vs. Prompt Files — at a glance
-
-```
-┌─────────────────────┬──────────────────────────────────┐
-│                     │  Instructions   │  Prompt Files  │
-├─────────────────────┼─────────────────┼────────────────┤
-│ Activation          │  Always-on      │  On-demand (/) │
-│ Purpose             │  Guardrails     │  Recipes       │
-│ Variables           │  No             │  Yes (${x})    │
-│ Tool references     │  No             │  Yes           │
-│ Agent references    │  No             │  Yes           │
-│ Shared with team    │  ✅ via repo    │  ✅ via repo  │
-│ File extension      │  .instructions  │  .prompt.md    │
-│                     │  .md            │                │
-│ Location            │  .github/       │  .github/      │
-│                     │ instructions/   │  prompts/      │
-└─────────────────────┴─────────────────┴────────────────┘
-```
-
-> **Rule of thumb:** Instructions say "always do this."
-> Prompt files say "when I ask, do *this sequence*."
+> **Rule of thumb:** Reach for a prompt file when you want an **explicit,
+> IDE-local, parameterized recipe** *you* trigger. If you find yourself wanting
+> it auto-discovered or shared everywhere, it wants to be a **skill**.
