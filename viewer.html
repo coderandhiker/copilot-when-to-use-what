@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Agents, Sub-Agents, Prompts, Instructions &amp; Skills</title>
+<title>Agents, Skills, Prompts, Instructions, MCP &amp; Hooks</title>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
 <style>
@@ -235,46 +235,55 @@
 </nav>
 
 <script>
-// ── slide markdown sources ──
+// ══════════════════════════════════════════════════════════
+// SLIDE CONTENT — replace this section for each presentation
+// ══════════════════════════════════════════════════════════
 const slides = [];
 
-slides.push(`# Agents, Sub-Agents, Prompts, Instructions & Skills
+slides.push(`# Agents, Skills, Prompts, Instructions, MCP & Hooks
 
 ## The GitHub Copilot Customization Stack — When to Use What
 
 ---
 
 \`\`\`
-  ┌─────────────────────────────────────────────────────────┐
-  │                                                         │
-  │   "I have five knobs. Which one do I turn?"             │
-  │                                                         │
-  │   ┌───────────┐  ┌──────────────┐  ┌────────────────┐  │
-  │   │  Prompts   │  │ Instructions │  │    Skills       │  │
-  │   └───────────┘  └──────────────┘  └────────────────┘  │
-  │   ┌───────────┐  ┌──────────────┐                      │
-  │   │  Agents    │  │  Sub-agents  │                      │
-  │   └───────────┘  └──────────────┘                      │
-  │                                                         │
-  └─────────────────────────────────────────────────────────┘
+  ┌─────────────────────────────────────────────────────────────┐
+  │                                                             │
+  │   "I have seven knobs. Which one do I turn?"                │
+  │                                                             │
+  │   ┌────────────┐ ┌──────────────┐ ┌────────────────┐       │
+  │   │  Prompts    │ │ Instructions │ │     Skills      │       │
+  │   └────────────┘ └──────────────┘ └────────────────┘       │
+  │   ┌────────────┐ ┌──────────────┐ ┌────────────────┐       │
+  │   │  Agents     │ │  Sub-agents  │ │  MCP · Hooks    │       │
+  │   └────────────┘ └──────────────┘ └────────────────┘       │
+  │                                                             │
+  └─────────────────────────────────────────────────────────────┘
 \`\`\`
 
 ---
 
-**Chris** · AI Talks · February 2026
+**Chris** · AI Talks · Updated June 2026
 
 > *These concepts form a shared vocabulary across GitHub Copilot, Claude Code,
-> and the broader agent ecosystem. Today we'll map them specifically to
-> **Copilot Agent Mode in VS Code**, **Copilot CLI**, and the **Copilot SDK**.*`);
+> and the broader agent ecosystem. Today we'll map them to the **GitHub Copilot
+> App** (now GA), **Agent Mode in VS Code**, the **Copilot CLI**, and the
+> **Copilot SDK** — and anchor every claim to GitHub's official
+> [customization cheat sheet](https://docs.github.com/en/copilot/reference/customization-cheat-sheet).*
 
+> **What changed since the last version of this talk?** Skills went GA and are
+> quietly eating prompt files. Custom agents now scale to **org and enterprise**.
+> Hooks and skills landed on **GitHub.com and the CLI**. And the **GitHub Copilot
+> App** shipped as the desktop home for agent-driven development. The mental model
+> still holds — but the center of gravity moved.`);
 slides.push(`# The Problem
 
-## Five terms. Overlapping definitions. No clear decision guide.
+## Seven terms. Overlapping definitions. A moving target.
 
 ---
 
-You're building a repo. You want Copilot to "just know" your conventions.
-You've heard about all of these:
+You're building a repo. You want Copilot to "just know" your conventions —
+and to actually *do* things reliably. You've heard about all of these:
 
 | Term | What people *think* it means |
 |------|------|
@@ -284,6 +293,8 @@ You've heard about all of these:
 | **Skill** | "Like a plugin? Or a prompt? Or…?" |
 | **Agent** | "Agent mode, right? The thing I'm already using?" |
 | **Sub-agent** | "An agent… inside an agent?" |
+| **MCP server** | "Some server thing for tools?" |
+| **Hook** | "A git hook? For the AI?" |
 
 ---
 
@@ -296,74 +307,80 @@ You've heard about all of these:
   │                                                    │
   │   Should I put this in...                          │
   │                                                    │
-  │     □ copilot-instructions.md ?                    │
+  │     □ copilot-instructions.md / AGENTS.md ?        │
   │     □ a .prompt.md file ?                          │
   │     □ a SKILL.md ?                                 │
-  │     □ an .agent.md ?                               │
+  │     □ an agent .md ?                               │
+  │     □ a hook ?  □ an MCP server ?                  │
   │     □ just... type it in chat every time?          │
   │                                                    │
   └────────────────────────────────────────────────────┘
 \`\`\`
 
-By the end of this talk, you'll have a clear decision framework.`);
+By the end of this talk you'll have a clear decision framework — and you'll
+know **which way the industry is actually leaning in 2026**.
 
+> **The 2026 twist:** these aren't just "five ways to write markdown" anymore.
+> Some are *passive context*, some are *invokable capabilities*, and some run
+> *your code deterministically*. Knowing which is which is the whole game.`);
 slides.push(`# The Mental Model
 
-## Think in layers of **persistence** and **scope**
+## Two questions: **how is it triggered?** and **what does it carry?**
 
 ---
 
 \`\`\`mermaid
 graph TB
-    subgraph "ONE-OFF"
-        P["💬 Prompt<br/>Typed in chat. Gone next session."]
+    subgraph "ALWAYS-ON (automatic)"
+        I["📜 Instructions<br/>Auto-applied every request in scope.<br/>Your repo's constitution."]
     end
 
-    subgraph "ALWAYS-ON"
-        I["📜 Instructions<br/>Auto-loaded every session.<br/>Your repo's constitution."]
+    subgraph "ON-DEMAND (you invoke)"
+        PF["📋 Prompt File<br/>Reusable macro. Run by name."]
+        AG["🤖 Agent<br/>A persona + tools you switch into."]
     end
 
-    subgraph "ON-DEMAND"
-        PF["📋 Prompt File<br/>Reusable macro. Run when invoked."]
-        SK["🧰 Skill<br/>Packaged expertise + artifacts.<br/>Auto-discovered by task match."]
+    subgraph "MODEL-CHOSEN (Copilot decides when)"
+        SK["🧰 Skill<br/>Packaged expertise + assets.<br/>Loaded when relevant to the task."]
+        SA["🔀 Sub-agent<br/>Isolated worker spawned mid-task."]
+        MCP["🔌 MCP Server<br/>External tools & live data."]
     end
 
-    subgraph "MODE SWITCH"
-        AG["🤖 Agent<br/>A persona + toolset.<br/>Switch into it for a role."]
+    subgraph "DETERMINISTIC (your code runs)"
+        HK["🪝 Hooks<br/>Shell commands at lifecycle points.<br/>Guaranteed, not suggested."]
     end
 
-    subgraph "DELEGATION"
-        SA["🔀 Sub-agent<br/>Isolated worker. Own context.<br/>Returns summary only."]
-    end
-
-    P --> I
     I --> PF
-    PF --> SK
-    SK --> AG
-    AG --> SA
+    PF --> AG
+    AG --> SK
+    SK --> SA
+    SA --> MCP
+    MCP --> HK
 
-    style P fill:#fef3c7,stroke:#f59e0b,color:#78350f
-    style I fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
-    style PF fill:#e0e7ff,stroke:#6366f1,color:#312e81
-    style SK fill:#d1fae5,stroke:#10b981,color:#064e3b
-    style AG fill:#fce7f3,stroke:#ec4899,color:#831843
-    style SA fill:#f3e8ff,stroke:#8b5cf6,color:#4c1d95
+    style I fill:#dbeafe,stroke:#3b82f6
+    style PF fill:#e0e7ff,stroke:#6366f1
+    style AG fill:#fce7f3,stroke:#ec4899
+    style SK fill:#d1fae5,stroke:#10b981
+    style SA fill:#f3e8ff,stroke:#8b5cf6
+    style MCP fill:#fef3c7,stroke:#f59e0b
+    style HK fill:#fee2e2,stroke:#ef4444
 \`\`\`
 
 ---
 
-### The two axes that matter
+### The axis that matters most in 2026: **how it's triggered**
 
-|  | **Ephemeral** | **Persistent** |
+| Trigger | Features | You decide… |
 |--|--|--|
-| **Broad scope** (all tasks) | Prompt | Instructions |
-| **Narrow scope** (specific tasks) | Prompt file | Skill |
-| **Role-based** (persona + tools) | — | Agent |
-| **Isolated execution** | — | Sub-agent |
+| **Automatic** (always-on) | Instructions | nothing — it just applies |
+| **Manual** (you invoke) | Prompt files, Agents | *when* and *which* |
+| **Model-chosen** (Copilot picks when relevant) | Skills, Sub-agents, MCP | *what's available* — the model picks |
+| **Lifecycle** (deterministic) | Hooks | *what must always happen* |
 
-> **Key insight:** Moving down this stack = more structure, more reusability,
-> more investment to set up — but dramatically better consistency.`);
-
+> **Key insight:** The big shift this year is toward **model-chosen** capabilities.
+> You stock the workshop (skills, MCP tools, sub-agents); Copilot reaches for the
+> right tool when the task calls for it. Less "remember to invoke X," more
+> "make X discoverable."`);
 slides.push(`# Instructions
 
 ## Your repo's constitution — boring, stable, always-on
@@ -372,77 +389,96 @@ slides.push(`# Instructions
 
 ### What they are
 
-Instructions are markdown files that Copilot **automatically injects into every
-chat request**. You never have to remember to include them. They just apply.
+Instructions are markdown that Copilot **automatically injects into every
+interaction within their scope**. You never invoke them. They just apply.
+
+> **Trigger:** Automatic · **Best for:** standards, guidelines, and
+> expectations that apply broadly across a context.
 
 ---
 
-### The three flavors
+### The flavors — now spanning personal → repo → org → enterprise
 
 \`\`\`
 your-repo/
 ├── .github/
 │   ├── copilot-instructions.md          ← repo-wide (always-on)
 │   └── instructions/
-│       ├── python-standards.instructions.md   ← path-specific
+│       ├── python-standards.instructions.md   ← path-specific (applyTo glob)
 │       ├── react-components.instructions.md   ← path-specific
 │       └── testing.instructions.md            ← path-specific
-├── AGENTS.md                             ← cross-agent compatible
-├── CLAUDE.md                             ← cross-agent compatible
-└── src/
-    └── ...
+├── AGENTS.md                             ← the cross-agent open standard
+└── src/ ...
+
+Plus, configured in the GitHub / IDE UI (no file in the repo):
+  • Personal custom instructions   → follow you across all repos
+  • Organization custom instructions   → apply across the org   ✅ GA
+  • Enterprise custom instructions      → apply across the enterprise
 \`\`\`
+
+> **New since the last talk:** **organization-level custom instructions are GA**
+> (including for the coding agent). You no longer need to copy the same rules into
+> every repo — set them once for the whole org.
 
 ---
 
 ### 1. Repo-wide: \`copilot-instructions.md\`
 
-Applied to **every** chat request in the workspace. No conditions.
+Applied to **every** request in the workspace. No conditions.
 
 \`\`\`markdown
 <!-- .github/copilot-instructions.md -->
-
 # Project: Contoso API
 
 ## Tech stack
 - Node.js 22 + TypeScript 5.7 (strict mode)
 - Express 5 with Zod validation
-- PostgreSQL 17 via Drizzle ORM
-- Vitest for testing
+- PostgreSQL 17 via Drizzle ORM · Vitest for testing
+
+## Build & test
+- \`npm run build\` · \`npm test\` · \`npm run test:ci\` (must pass before PR)
 
 ## Conventions
-- All API handlers go in \\\`src/routes/\\\`
-- Use Zod schemas for request validation — never trust raw input
-- Error responses follow RFC 9457 (Problem Details)
-- No default exports. Use named exports everywhere.
+- All API handlers go in \`src/routes/\`
+- Validate every request with Zod — never trust raw input
+- Error responses follow RFC 9457 · No default exports
 \`\`\`
 
 ---
 
 ### 2. Path-specific: \`*.instructions.md\`
 
-Applied **only** when Copilot is working on files matching the \`applyTo\` glob.
+Applied **only** when Copilot touches files matching the \`applyTo\` glob. This
+**glob-scoping is the one thing skills still can't do** — so path-specific
+instructions remain irreplaceable.
 
 \`\`\`markdown
 ---
-name: 'React Components'
 description: 'Standards for React component files'
 applyTo: 'src/components/**/*.tsx'
 ---
 
 # React Component Standards
-
-- Use function components with arrow syntax
-- Props interface must be exported and named \\\`{Component}Props\\\`
-- Use \\\`clsx\\\` for conditional classNames, never string concatenation
-- Co-locate tests: \\\`Button.tsx\\\` → \\\`Button.test.tsx\\\`
+- Function components with arrow syntax
+- Props interface exported and named \`{Component}Props\`
+- \`clsx\` for conditional classNames; co-locate tests
 \`\`\`
 
 ---
 
-### 3. Cross-agent: \`AGENTS.md\` and \`CLAUDE.md\`
+### 3. Cross-agent: \`AGENTS.md\`
 
-VS Code natively detects these files too. One instruction file, multiple agent ecosystems.
+\`AGENTS.md\` is the **open, vendor-neutral standard** — read by Copilot and a wide
+range of third-party agents. One file, many ecosystems.
+
+\`\`\`markdown
+<!-- AGENTS.md (root of workspace) -->
+# Contoso API — Agent Instructions
+1. Always run \`npm run lint\` after making changes
+2. Never modify files in \`src/generated/\` — they are auto-generated
+3. Database migrations go in \`drizzle/migrations/\`
+4. Run \`npm run test:ci\` and ensure 0 failures before committing
+\`\`\`
 
 ---
 
@@ -450,15 +486,14 @@ VS Code natively detects these files too. One instruction file, multiple agent e
 
 ✅ Team coding standards and naming conventions
 ✅ Build/test/lint commands ("always run X before Y")
-✅ Architectural constraints ("never put business logic in controllers")
-✅ Security guardrails ("always validate input with Zod")
+✅ Architectural constraints and security guardrails
+✅ Anything **path-specific** (only instructions do \`applyTo\` globs)
 
-❌ NOT for one-off tasks
-❌ NOT for personal preferences (use user-level settings instead)
+❌ NOT for one-off tasks → that's a prompt or a skill
+❌ NOT for multi-step procedures with assets → that's a skill
 
-> **Rule of thumb:** If violating it would cause a code review rejection,
+> **Rule of thumb:** If violating it would cause a code-review rejection,
 > it belongs in instructions.`);
-
 slides.push(`# Prompt Files
 
 ## Reusable macros you invoke on demand
@@ -467,12 +502,16 @@ slides.push(`# Prompt Files
 
 ### What they are
 
-Prompt files are \`.prompt.md\` files that act like **saved recipes**. Unlike
-instructions (which are always-on), prompt files are **invoked explicitly** via
-\`/\` slash command in chat. They can wire in tools, reference agents, and define
-multi-step workflows.
+Prompt files are \`.prompt.md\` files — **saved recipes** you invoke explicitly via
+the chat prompt picker or by referencing them. They take input variables, so you
+run the same task with different inputs each time.
 
-> **Status:** Public preview — VS Code, Visual Studio, and JetBrains
+> **Trigger:** Manual (reference in chat / prompt picker) ·
+> **Best for:** focused, single tasks you run once with different inputs.
+
+> **Status & reach:** Supported in VS Code & Visual Studio (GA), preview in
+> JetBrains and Xcode. **Not** on GitHub.com or the CLI — there, the same job is
+> done by **skills**. (See the IDE & surface matrix later.)
 
 ---
 
@@ -480,154 +519,160 @@ multi-step workflows.
 
 \`\`\`markdown
 ---
-name: 'New API Endpoint'
 description: 'Scaffold a complete REST endpoint with validation, handler, and test'
-tools:
-  - run_in_terminal
-  - file_search
-  - grep_search
+tools: ['runInTerminal', 'search', 'edit']
 ---
 
 # New API Endpoint
 
 ## Inputs
-- **Resource name:** \\\${input:resource}  (e.g., "users", "orders")
-- **HTTP method:** \\\${input:method}      (e.g., GET, POST, PUT, DELETE)
+- **Resource name:** \${input:resource}   (e.g., "users", "orders")
+- **HTTP method:**   \${input:method}     (e.g., GET, POST, PUT, DELETE)
 
 ## Steps
-1. Create src/routes/resource.ts with a Zod schema and Express handler
-2. Create src/routes/resource.test.ts with tests
-3. Register the route in src/routes/index.ts
-4. Run npm run lint and npm test to verify
+1. Create \`src/routes/\${resource}.ts\` with a Zod schema, an Express handler
+   that validates input and calls the service layer, and RFC 9457 errors.
+2. Create \`src/routes/\${resource}.test.ts\` (happy-path, 400, 404).
+3. Register the route in \`src/routes/index.ts\`.
+4. Run \`npm run lint\` and \`npm test\` to verify.
+
+## Template
+Use the pattern in \`src/routes/health.ts\` as a reference.
 \`\`\`
 
 ---
 
 ### Invoking a prompt file
 
-In VS Code chat, type \`/\` and select the prompt:
+In chat, open the prompt picker and choose it (or reference it directly):
 
 \`\`\`
-User:  /new-api-endpoint
-
-       resource: products
-       method: POST
+/new-api-endpoint   resource: products   method: POST
 \`\`\`
+
+Copilot fills in the variables and executes the multi-step plan — creating files,
+running tests, and fixing lint errors.
 
 ---
 
 ### Context variables
 
-Prompt files support built-in context variables using \`\${variableName}\` syntax:
-
 | Category    | Variables                                                              |
 |-------------|------------------------------------------------------------------------|
 | Workspace   | \`\${workspaceFolder}\`, \`\${workspaceFolderBasename}\`                     |
 | Selection   | \`\${selection}\`, \`\${selectedText}\`                                      |
-| File        | \`\${file}\`, \`\${fileBasename}\`, \`\${fileDirname}\`                       |
+| File        | \`\${file}\`, \`\${fileBasename}\`, \`\${fileDirname}\`                         |
 | User input  | \`\${input:varName}\`, \`\${input:varName:placeholder}\`                     |
 
-> \`\${input:x}\` prompts the user for a value when the prompt file runs.
-> The other variables are filled in automatically from editor state.
+> \`\${input:x}\` prompts the user when the file runs; the rest are filled from
+> editor state.
 
 ---
 
-### Instructions vs. Prompt Files — at a glance
+### The honest 2026 take
 
-\`\`\`
-┌─────────────────────┬──────────────────────────────────┐
-│                     │  Instructions   │  Prompt Files  │
-├─────────────────────┼─────────────────┼────────────────┤
-│ Activation          │  Always-on      │  On-demand (/) │
-│ Purpose             │  Guardrails     │  Recipes       │
-│ Variables           │  No             │  Yes (\${x})    │
-│ Tool references     │  No             │  Yes           │
-│ Agent references    │  No             │  Yes           │
-│ Shared with team    │  ✅ via repo    │  ✅ via repo   │
-│ File extension      │  .instructions  │  .prompt.md    │
-│                     │  .md            │                │
-└─────────────────────┴─────────────────┴────────────────┘
-\`\`\`
+Inside GitHub, many practitioners have started **collapsing prompt files into
+skills** — because a skill does everything a prompt file does *and* is
+auto-discovered, portable across repos, and works on GitHub.com and the CLI.
 
-> **Rule of thumb:** Instructions say "always do this."
-> Prompt files say "when I ask, do *this sequence*."`);
+A popular pattern (next slide): keep prompt files **tiny** — one line that
+"calls" a skill — so you stay DRY and don't retype "run the X skill."
 
+> **Rule of thumb:** Reach for a prompt file when you want an **explicit,
+> IDE-local, parameterized recipe** *you* trigger. If you find yourself wanting
+> it auto-discovered or shared everywhere, it wants to be a **skill**.`);
 slides.push(`# Skills
 
-## Portable, composable abilities any agent can learn
+## The 2026 centerpiece — portable, auto-discovered capabilities
 
 ---
 
 ### What they are
 
-A Skill is a **self-contained capability** — a bundle of instructions, example
-code, and supporting scripts that teaches an agent how to do one thing well.
-Skills are portable across agents and repos. Think of them as plugins for
-your AI.
+A Skill is a **folder of instructions, scripts, and resources** that Copilot
+**loads automatically when it's relevant to your task**. It teaches an agent how
+to do one thing well, and travels across agents and repos.
 
-> **Status:** GA (General Availability) — shipped with VS Code 1.109 (Jan 2026)
+> **Trigger:** Automatic — *Copilot chooses* the skill when your prompt matches
+> its description · **Best for:** multi-step workflows with bundled assets that
+> should be loaded only as needed.
+
+> **Status:** GA. The Agent Skills spec is an **open standard**
+> ([agentskills/agentskills](https://github.com/agentskills/agentskills)), shared
+> across AI systems. Skills work with the **Copilot cloud agent, Copilot code
+> review, the Copilot CLI, the GitHub Copilot App**, and **agent mode in VS Code
+> & JetBrains**.
 
 ---
 
 ### Anatomy of a skill
-
-Every skill lives in its own folder with a \`SKILL.md\` file at the root:
 
 \`\`\`
 .github/skills/
 ├── deploy-preview/
 │   ├── SKILL.md                  ← required: entry point
 │   ├── deploy.sh                 ← supporting script
-│   └── examples/
-│       └── preview-config.yaml   ← reference files
-├── create-migration/
-│   ├── SKILL.md
-│   ├── migrate.ts
-│   └── templates/
-│       ├── create-table.sql
-│       └── alter-table.sql
-└── generate-openapi/
+│   └── examples/preview-config.yaml
+└── create-migration/
     ├── SKILL.md
-    └── openapi-template.yaml
+    ├── migrate.ts
+    └── templates/{create-table.sql, alter-table.sql}
 \`\`\`
 
+\`\`\`markdown
+---
+name: deploy-preview
+description: >
+  Deploy a short-lived preview environment for the current branch
+  so changes can be tested before merge. Use when a user wants a
+  live preview of a pull request.
 ---
 
-### YAML frontmatter — what's required
+# Deploy Preview
+## When to use
+When a user wants to preview changes live before merging a PR.
 
-\`\`\`yaml
----
-name: 'skill-name'           # Required — unique identifier
-description: 'What it does'  # Required — used for skill discovery
----
+## Steps
+1. Read the branch: \`git branch --show-current\`
+2. Build: \`docker build -t preview-$BRANCH .\`
+3. Deploy: \`bash deploy.sh $BRANCH\`
+4. Return the preview URL to the user.
 \`\`\`
 
-That's it. Two fields. Copilot uses the description to decide when to suggest the skill.
+> The \`description\` is load-bearing: it's how Copilot decides **when** to reach
+> for the skill. Write it like a trigger, not a title.
 
 ---
 
-### What makes a good skill
+### Where skills live (project → personal → soon org/enterprise)
 
-\`\`\`mermaid
-graph LR
-    A[Self-contained] --> B[One clear purpose]
-    B --> C[Declarative steps]
-    C --> D[Includes examples]
-    D --> E[Portable across repos]
+\`\`\`
+Project (shared via the repo):
+  .github/skills/<name>/SKILL.md
+  .claude/skills/<name>/SKILL.md      ← cross-agent
+  .agents/skills/<name>/SKILL.md      ← cross-agent
 
-    style A fill:#1a73e8,color:#fff
-    style B fill:#1a73e8,color:#fff
-    style C fill:#1a73e8,color:#fff
-    style D fill:#1a73e8,color:#fff
-    style E fill:#1a73e8,color:#fff
+Personal (your machine, every repo):
+  ~/.copilot/skills/<name>/SKILL.md
+  ~/.agents/skills/<name>/SKILL.md
 \`\`\`
 
-| Good skill                          | Bad skill                              |
-|-------------------------------------|----------------------------------------|
-| "Deploy a preview environment"      | "Do everything for deployment"         |
-| "Generate an OpenAPI spec from code"| "Handle all API documentation"         |
-| "Create a DB migration from diff"   | "Manage the database"                  |
-| Focused, testable, composable       | Vague, sprawling, monolithic           |
+> **Org & enterprise skills are "coming soon."** Until then, the field workaround
+> is a **shared skills repo** (vendored via a \`skills.sh\` + lockfile, or a
+> Copilot plugin) — see the scaling slide.
+
+---
+
+### Discovering & sharing skills
+
+\`\`\`bash
+gh skill            # discover & install skills from GitHub repos (GitHub CLI)
+copilot             # in the Copilot CLI, skills load automatically when relevant
+\`\`\`
+
+Curated collections to borrow from:
+- **\`github/awesome-copilot\`** — GitHub's community skills, agents, and prompts
+- **\`anthropics/skills\`** — Anthropic's open skill library (same \`SKILL.md\` format)
 
 ---
 
@@ -637,73 +682,163 @@ graph LR
 Instructions:  "Always use Zod for validation"
                → passive, always-on, no action
 
-Skills:        "Here's HOW to create a Zod schema for a new endpoint,
-                including the template, the test, and the registration"
-               → active, invokable, produces output
+Skills:        "Here's HOW to scaffold a validated endpoint — template,
+                test, and registration — loaded when the task matches"
+               → active, model-invoked, produces output + ships assets
 \`\`\`
 
-> **Rule of thumb:** Instructions set the rules.
-> Skills teach the moves.`);
+> **Rule of thumb:** Instructions set the rules. **Skills teach the moves** —
+> and in 2026 they're the first tool most teams reach for.`);
+slides.push(`# The Skills-First Shift
 
-slides.push(`# Agents
+## What changed in practitioner consensus this year
 
-## Autonomous personas with their own tools and personality
+---
+
+### The frontier conversation, in one line
+
+> *"I've started ditching all prompts / instructions / agents.md files for just
+> skills."* — and the more nuanced reply: *"Replacing prompt files and instructions
+> with skills, yes. But I still want **personas / specialist agents**."*
+
+That tension is the whole story of 2026 customization.
+
+---
+
+### Why skills are absorbing prompt files
+
+\`\`\`
+A prompt file is:   a parameterized recipe you invoke by name
+A skill is:         a recipe + assets + a description that lets Copilot
+                    invoke it for you, across repos and surfaces
+
+  Skill ⊇ Prompt file   →   so skills are quietly winning
+\`\`\`
+
+| Capability                        | Prompt file | Skill |
+|-----------------------------------|:-----------:|:-----:|
+| Parameterized, multi-step recipe  |      ✓      |   ✓   |
+| Auto-discovered (model-invoked)   |      ✗      |   ✓   |
+| Bundles scripts & reference files |      ✗      |   ✓   |
+| Portable across repos / agents    |   limited   |   ✓   |
+| Works on GitHub.com & the CLI     |      ✗      |   ✓   |
+| **Path/glob scoping** (\`applyTo\`) |      ✗      |   ✗ ← instructions only |
+
+---
+
+### The DRY pattern teams are adopting
+
+Keep prompt files (where you still want an explicit trigger) **tiny** — a
+one-liner that points at a skill — so there's a single source of truth:
+
+\`\`\`markdown
+---
+description: 'Ship a preview environment'
+---
+Run the **deploy-preview** skill for the current branch.
+\`\`\`
+
+Same idea as an alias / shortcut. The logic and assets live in the skill;
+the prompt file is just a memorable handle.
+
+---
+
+### What skills still can't do (so don't delete these yet)
+
+\`\`\`
+✗ Glob-scoped, always-on rules       → keep *.instructions.md
+✗ A named persona with a fixed
+  toolset & model                    → keep custom agents
+✗ Org / enterprise-wide distribution  → "coming soon"; vendor a shared
+                                        skills repo for now
+\`\`\`
+
+---
+
+### The takeaway
+
+\`\`\`
+        2025 mindset                    2026 mindset
+  ┌────────────────────────┐     ┌────────────────────────────┐
+  │ Pick the right FILE     │     │ Stock the workshop;         │
+  │ type for each task      │ →   │ let Copilot pick the tool   │
+  │ (instructions/prompt/…) │     │ (skills + agents + MCP)     │
+  └────────────────────────┘     └────────────────────────────┘
+\`\`\`
+
+> **Rule of thumb for 2026:** *Default to a skill.* Fall back to instructions
+> for glob-scoped rules, and to a custom agent when you need a persona. Everything
+> else is increasingly a skill.`);
+slides.push(`# Agents (Custom Agents)
+
+## Specialist personas — now scaling to org & enterprise
 
 ---
 
 ### What they are
 
-An Agent is a **full persona** — an identity with its own system prompt,
-tool set, model preference, and behavioral constraints.
+A custom agent is a **specialist persona** with its own instructions, **tool
+restrictions**, context, and (optionally) model. You pick one from the agent
+dropdown in your IDE, on GitHub, or in the Copilot CLI.
 
-Unlike instructions (passive rules) or skills (invokable capabilities),
-agents are **actors** that make decisions and choose which tools to use.
+> **Trigger:** Manual (agent dropdown / selector) · **Best for:** projects or
+> processes with distinct stages that need specialized capabilities or
+> **strict handoffs** (e.g. a read-only auditor, a React reviewer).
 
 ---
 
-### Anatomy of an \`.agent.md\` file
+### Where agents live — the big 2026 update
+
+\`\`\`
+Repository:    .github/agents/AGENT-NAME.md
+Organization:  /agents/AGENT-NAME.md   in the org's .github
+               or .github-private repository
+Enterprise:    /agents/AGENT-NAME.md   in a designated .github-private repo
+Personal:      your user profile (follows you across repos)
+\`\`\`
+
+> **This is what skills don't have yet.** Custom agents already distribute at
+> **org and enterprise** scope — so when a customer asks "how do I push one
+> standard persona to every developer?", the answer today is a **custom agent**,
+> not a skill.
+
+---
+
+### Anatomy of an agent file
 
 \`\`\`markdown
 ---
-name: 'reviewer'
-description: 'Senior code reviewer — catches bugs, style issues, and security gaps'
-tools:
-  - grep_search
-  - read_file
-  - get_errors
-  - run_in_terminal
-model: 'claude-sonnet-4'
+name: reviewer
+description: 'Senior code reviewer — catches bugs, style issues, security gaps'
+tools: ['search', 'edit', 'runInTerminal']
+model: claude-sonnet-4.5
 ---
 
 # Code Reviewer
-
-You are a senior engineer performing a thorough code review.
+You are a senior engineer performing a thorough review.
 
 ## Approach
-1. Read the changed files to understand what was modified
-2. Check for logic errors, security vulnerabilities, performance issues
-3. Run the test suite to verify nothing is broken
-4. Provide a structured review with severity ratings
+1. Read the changed files to understand what was modified.
+2. Check for logic errors, security issues, performance, and style.
+3. Run the test suite before concluding "no issues found."
+
+## Constraints
+- Never modify code directly — only suggest changes.
+- Always run tests before concluding.
 \`\`\`
 
 ---
 
-### Frontmatter fields
+### Invoking an agent
 
-\`\`\`yaml
----
-name: 'agent-name'           # Required — the handle
-description: 'What I do'     # Required — shown in agent picker
-tools:                        # Optional — restrict available tools
-  - read_file
-  - grep_search
-  - run_in_terminal
-model: 'claude-sonnet-4'     # Optional — override default model
-agents:                       # Optional — restrict which subagents
-  - implementer
-  - tester
----
 \`\`\`
+[select @reviewer]  Review the changes in my branch, focus on the auth module
+[select @planner]   Break down: "Add two-factor auth via TOTP"
+[select @implementer]  Build the TOTP endpoint following @planner's plan
+\`\`\`
+
+Restrict tools to enforce behavior: a \`read-only auditor\` with no \`edit\` tool
+*cannot* change code, no matter how it's prompted.
 
 ---
 
@@ -714,31 +849,38 @@ agents:                       # Optional — restrict which subagents
 │              │Instructions│ Prompts  │ Skills   │ Agents   │
 ├──────────────┼───────────┼──────────┼──────────┼──────────┤
 │ Has identity │     ❌     │    ❌    │    ❌    │    ✅    │
-│ Chooses tools│     ❌     │    ❌    │    ❌    │    ✅    │
-│ Has persona  │     ❌     │    ❌    │    ❌    │    ✅    │
-│ Autonomous   │     ❌     │    ❌    │  Partial │    ✅    │
-│ Composable   │     ✅     │    ✅    │    ✅    │    ✅    │
-│ Always-on    │     ✅     │    ❌    │    ❌    │    ❌    │
+│ Restricts    │     ❌     │    ❌    │    ❌    │    ✅    │
+│   tools      │           │          │          │          │
+│ Own model    │     ❌     │    ❌    │    ❌    │    ✅    │
+│ Org/Ent      │     ✅     │    ❌    │   soon   │    ✅    │
+│   scoped     │           │          │          │          │
+│ Manually     │     ❌     │    ✅    │    ❌    │    ✅    │
+│   selected   │           │          │  (auto)  │          │
 └──────────────┴───────────┴──────────┴──────────┴──────────┘
 \`\`\`
 
-> **Rule of thumb:** If you'd assign it to a specific person on your team,
-> it's an agent.`);
-
+> **Rule of thumb:** If you'd assign it to a specific *person* on your team —
+> a reviewer, an auditor, a release manager — it's an agent. If you'd assign it
+> to *anyone who happens to be doing task X*, it's a skill.`);
 slides.push(`# Sub-Agents
 
-## Delegation with isolation — agents calling agents
+## Delegation with isolation — a runtime process, not a file
 
 ---
 
-### What they are
+### What they are (corrected for 2026)
 
-A sub-agent is an **agent that another agent spawns** to handle a focused
-sub-task. The key word is *isolation* — each sub-agent gets its own context
-window, preventing one task's details from polluting another.
+A sub-agent is a **separate agent the main agent spawns** to handle delegated work
+in an **isolated context**. Per GitHub's cheat sheet, a subagent is **N/A as a
+file** — it's a *runtime process*, not something you configure on disk.
 
-Sub-agents are **not a new file format**. They use the same \`.agent.md\` files.
-What makes them "sub" is that they're invoked by another agent, not by you.
+> **Trigger:** Automatic (the main agent delegates), or **reference a subagent
+> directly in your prompt** · **Best for:** complex subtasks that should run in
+> isolation from the main agent — codebase research, running a test suite.
+
+> **Nuance:** A custom agent *file* can define a persona that gets used **as** a
+> subagent. The file is the persona; "subagent" is the *role it plays* when
+> another agent calls it. The delegation itself is runtime.
 
 ---
 
@@ -747,13 +889,13 @@ What makes them "sub" is that they're invoked by another agent, not by you.
 \`\`\`mermaid
 graph TD
     U[You] -->|"@planner build auth"| P[Planner Agent]
-    P -->|spawns| I[Implementer Sub-Agent]
-    P -->|spawns| T[Tester Sub-Agent]
-    P -->|spawns| R[Reviewer Sub-Agent]
-    I -->|code changes| P
-    T -->|test results| P
-    R -->|review notes| P
-    P -->|final summary| U
+    P -->|spawns / isolated context| I[Implementer Sub-Agent]
+    P -->|spawns / isolated context| T[Tester Sub-Agent]
+    P -->|spawns / isolated context| R[Reviewer Sub-Agent]
+    I -->|summary only| P
+    T -->|summary only| P
+    R -->|summary only| P
+    P -->|final synthesis| U
 
     style U fill:#333,color:#fff
     style P fill:#1a73e8,color:#fff
@@ -766,303 +908,657 @@ graph TD
 
 ---
 
-### Controlling sub-agent access
-
-\`\`\`
-┌──────────────────────────┬───────────┬──────────────┐
-│ Setting                  │ User can  │ Agent can    │
-│                          │ invoke    │ spawn as sub │
-├──────────────────────────┼───────────┼──────────────┤
-│ (defaults)               │    ✅     │      ✅      │
-│ user-invokable: false    │    ❌     │      ✅      │
-│ disable-model-invocation │    ✅     │      ❌      │
-│   : true                 │           │              │
-└──────────────────────────┴───────────┴──────────────┘
-\`\`\`
-
----
-
 ### Why isolation matters
 
+Without sub-agents (one shared context):
 \`\`\`
-Without sub-agents (single context):
-  Context window: [requirements] [500 LOC] [test output] [lint] [review] …
-  → Context gets noisy. Agent loses focus. Quality drops.
+[feature reqs] [500 lines of code] [test output] [lint errors]
+[review notes] [doc changes] …  → context gets noisy, focus drops
+\`\`\`
 
 With sub-agents (isolated contexts):
-  Implementer: [requirements] [relevant source files]
-  Tester:      [requirements] [implementation diff]
-  Reviewer:    [implementation diff] [test results]
-  → Each agent sees only what it needs. Focused. Accurate.
+\`\`\`
+Implementer:  [feature reqs] [relevant source files]
+Tester:       [feature reqs] [implementation diff]
+Reviewer:     [implementation diff] [test results]
+              → each sees only what it needs. Focused. Accurate.
 \`\`\`
 
-> **Rule of thumb:** If you'd CC someone on the email vs. assign them a
-> separate ticket, that's the difference between sharing context and
-> spawning a sub-agent.`);
+This is **context engineering**: the parent keeps a clean working set and only
+absorbs each sub-agent's *summary*, not its full transcript.
 
+---
+
+### Where you'll see sub-agents
+
+\`\`\`
+✓ VS Code agent mode        ✓ Copilot CLI
+✓ JetBrains (preview)        ✗ Visual Studio (not yet)
+\`\`\`
+
+The GitHub **Copilot App** leans into this hard: parallel **sessions**, each in
+its own branch + worktree, are delegation made visible (more on that later).
+
+> **Rule of thumb:** Same as before — *CC someone on the email* (share context)
+> vs. *file them a separate ticket* (spawn a sub-agent). The difference is
+> isolation, and isolation is what keeps quality high as tasks grow.`);
+slides.push(`# MCP Servers
+
+## Giving agents hands — external tools & live data
+
+---
+
+### What they are
+
+An **MCP server** (Model Context Protocol) connects Copilot to **external systems,
+APIs, and databases**. Where instructions and skills shape *what the agent knows
+and does with the repo*, MCP gives it **tools and real-time data beyond the repo**.
+
+> **Trigger:** Automatic (Copilot calls a tool when relevant), or **ask for a
+> specific tool by name** · **Best for:** tasks that require external tools or
+> live data — managing issues/PRs, browser automation, querying a database.
+
+> MCP is an **open protocol** — the same servers work across Copilot, Claude, and
+> other MCP-aware agents. It's the universal adapter of the agent ecosystem.
+
+---
+
+### Where MCP is configured
+
+\`\`\`
+IDE (VS Code, etc.):   mcp.json   (path varies by IDE)
+On GitHub:             repository MCP settings
+                       → applies to the cloud agent and Copilot code review
+Custom agents:         mcp-servers property in the agent's config
+\`\`\`
+
+\`\`\`jsonc
+// mcp.json — illustrative
+{
+  "servers": {
+    "github":     { "url": "https://api.githubcopilot.com/mcp/" },
+    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] }
+  }
+}
+\`\`\`
+
+---
+
+### Common servers
+
+| MCP server            | What it unlocks                                  |
+|-----------------------|--------------------------------------------------|
+| **GitHub MCP server** | Manage issues & PRs, search code, read workflows |
+| **Playwright MCP**    | Drive a real browser for end-to-end testing      |
+| Database MCP          | Query/inspect a live database safely             |
+| Vendor/internal MCP   | Your company's systems (tickets, deploys, data)  |
+
+---
+
+### Skill vs. MCP — they compose, they don't compete
+
+\`\`\`
+Skill:  "Here's the PROCEDURE to debug a failing GitHub Action,
+         with the scripts to do it."          (knowledge + assets)
+
+MCP:    "Here's a live TOOL to read that Action's logs and
+         re-run the job."                      (capability + data)
+
+Best results: a skill that knows the procedure, calling MCP tools
+              to actually reach the outside world.
+\`\`\`
+
+---
+
+### When to reach for MCP
+
+✅ The task needs data the repo doesn't contain (tickets, prod metrics, the web)
+✅ The agent must *act* on an external system (open a PR, run a browser, query a DB)
+✅ You want one integration reused across many skills and agents
+
+❌ Pure in-repo knowledge or procedure → that's instructions or a skill
+❌ A deterministic, guaranteed local command → that's a hook
+
+> **Rule of thumb:** Instructions and skills are about your **code**. MCP is about
+> **everything outside it**. When the agent needs to reach past the repo, it needs
+> a tool — and tools come from MCP.`);
+slides.push(`# Hooks
+
+## Deterministic automation at agent lifecycle points
+
+---
+
+### What they are
+
+Hooks are **shell commands** that run at key points in an agent's workflow.
+Unlike instructions (which *guide* the AI), hooks run **your code** with
+guaranteed outcomes — no matter how the agent is prompted.
+
+> **Trigger:** Automatic, at configured lifecycle events · **Best for:** tasks
+> that must run at a specific point, with **guaranteed execution** — format after
+> every edit, approve/deny tools, block credential leaks.
+
+> **Status & reach:** Available for the **Copilot cloud agent on GitHub** and the
+> **Copilot CLI** (preview in VS Code). Instructions *suggest*; hooks *enforce*.
+
+---
+
+### Why hooks matter
+
+\`\`\`
+Without hooks:
+  "Hey Copilot, please run prettier after editing files"
+  → Sometimes it does. Sometimes it forgets. Non-deterministic.
+
+With hooks:
+  postToolUse hook → prettier runs EVERY time a file is edited.
+  → Deterministic. Guaranteed. No prompt required.
+\`\`\`
+
+---
+
+### The lifecycle events (GitHub naming)
+
+| Event                 | Fires when…                          | Use case                       |
+|-----------------------|--------------------------------------|--------------------------------|
+| \`sessionStart\`        | A session begins or resumes          | Init env, audit, validate state|
+| \`userPromptSubmitted\` | The user submits a prompt            | Log requests for analysis      |
+| \`preToolUse\`          | **Before** any tool runs             | **Approve/deny**, block danger |
+| \`postToolUse\`         | After a tool completes               | Auto-format, lint, audit log   |
+| \`agentStop\`           | The main agent finishes responding   | Summaries, reports             |
+| \`subagentStop\`        | A subagent completes                 | Aggregate delegated results    |
+| \`sessionEnd\`          | The session ends/terminates          | Cleanup, archive logs          |
+| \`errorOccurred\`       | An error occurs during execution     | Alerting, error analytics      |
+
+> \`preToolUse\` is the powerful one: it can **block a tool call outright** —
+> the foundation for security policy and guardrails.
+
+---
+
+### Where hooks live & the config format
+
+\`\`\`
+Repository (cloud agent + CLI in this repo):  .github/hooks/*.json
+Personal (Copilot CLI, every session):        ~/.copilot/hooks/*.json
+\`\`\`
+
+\`\`\`json
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "npx prettier --write \\"$TOOL_INPUT_FILE_PATH\\"",
+        "powershell": "npx prettier --write \\"$env:TOOL_INPUT_FILE_PATH\\"",
+        "timeoutSec": 15
+      }
+    ],
+    "preToolUse": [
+      { "type": "command", "bash": "./scripts/security-check.sh", "timeoutSec": 15 }
+    ]
+  }
+}
+\`\`\`
+
+Each entry uses \`type: "command"\` with \`bash\` (Unix) and/or \`powershell\`
+(Windows), plus optional \`cwd\`, \`env\`, and \`timeoutSec\` (default 30).
+
+---
+
+### Hooks vs. Instructions — complementary, not competing
+
+\`\`\`
+┌────────────────────────────────┬──────────────────────────────────┐
+│         Instructions           │            Hooks                 │
+├────────────────────────────────┼──────────────────────────────────┤
+│ Non-deterministic (guidance)   │ Deterministic (guaranteed)       │
+│ Influence AI decisions         │ Execute your code                │
+│ "Please run tests"             │ Tests run. Period.               │
+│ Can be overridden by prompts   │ Cannot be bypassed by prompts    │
+└────────────────────────────────┴──────────────────────────────────┘
+\`\`\`
+
+> **Rule of thumb:** Instructions tell the agent what to *think*.
+> Hooks control what *actually happens*.`);
 slides.push(`# The Spectrum
 
-## Putting it all together — from passive to autonomous
+## All seven, side by side — straight from GitHub's cheat sheet
 
 ---
 
-### The full picture
+### How to trigger · best for (the official framing)
+
+| Feature           | How to trigger                              | Best for                                                        |
+|-------------------|---------------------------------------------|-----------------------------------------------------------------|
+| **Instructions**  | Automatic                                   | Standards/guidelines that apply broadly across a context        |
+| **Prompt files**  | Manual — chat reference or picker           | Focused single tasks you run once with different inputs         |
+| **Custom agents** | Manual — agent dropdown (IDE / GitHub / CLI)| Multi-stage processes needing specialist skills or strict handoffs |
+| **Subagents**     | Automatic, or reference directly            | Complex subtasks that should run in isolation                   |
+| **Agent skills**  | Automatic — Copilot picks when relevant     | Multi-step workflows with bundled assets, loaded as needed      |
+| **Hooks**         | Automatic — at lifecycle events             | Tasks needing guaranteed execution at a specific point          |
+| **MCP servers**   | Automatic, or ask for a tool by name        | Tasks needing external tools or real-time data                  |
+
+---
+
+### Where each one lives
 
 \`\`\`
-  Passive                                                    Autonomous
-  (rules)                                                    (actors)
-    │                                                            │
-    ▼                                                            ▼
-┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐
-│          │  │          │  │          │  │          │  │          │
-│ Instruc- │→ │ Prompt   │→ │ Skills   │→ │ Agents   │→ │Sub-Agents│
-│ tions    │  │ Files    │  │          │  │          │  │          │
-│          │  │          │  │          │  │          │  │          │
-└──────────┘  └──────────┘  └──────────┘  └──────────┘  └──────────┘
-    │              │              │              │              │
-  Always-on     On-demand     Invokable      Identity      Delegation
-  Guardrails    Recipes       Capability     + Tools       + Isolation
+Instructions   .github/copilot-instructions.md · .github/instructions/*.instructions.md
+               · AGENTS.md · personal/org/enterprise UI
+Prompt files   .github/prompts/*.prompt.md
+Custom agents  .github/agents/NAME.md · org & enterprise .github(-private) · user profile
+Subagents      (runtime process — no file)
+Agent skills   .github/skills/<n>/SKILL.md · .claude/… · .agents/… · ~/.copilot/…
+Hooks          .github/hooks/*.json · ~/.copilot/hooks/*.json
+MCP servers    mcp.json · repo MCP settings · agent mcp-servers config
 \`\`\`
 
 ---
 
-### Side-by-side comparison
+### The passive → autonomous spectrum
 
-| Dimension         | Instructions          | Prompt Files       | Skills              | Agents             | Sub-Agents          |
-|-------------------|-----------------------|--------------------|---------------------|--------------------|---------------------|
-| **Activation**    | Automatic             | \`/\` slash command  | Agent-selected      | Agent dropdown     | Agent-spawned       |
-| **Persistence**   | Permanent per repo    | Permanent per repo | Permanent per repo  | Permanent per repo | Ephemeral per task  |
-| **Scope**         | Broad (all requests)  | Narrow (one task)  | Narrow (one ability)| Broad (persona)    | Narrow (sub-task)   |
-| **Identity**      | None                  | None               | None                | Yes — persona      | Yes — inherited     |
-| **File**          | \`*.instructions.md\`  | \`*.prompt.md\`      | \`SKILL.md\`          | \`*.agent.md\`       | Same \`*.agent.md\`   |
-
----
-
-### The nesting relationship
-
-\`\`\`mermaid
-graph TD
-    subgraph "Always Active"
-        INS[Instructions<br/>copilot-instructions.md<br/>*.instructions.md]
-    end
-
-    subgraph "User-Invoked"
-        PF[Prompt Files<br/>.prompt.md]
-        AG[Agents<br/>.agent.md]
-    end
-
-    subgraph "Agent-Invoked"
-        SK[Skills<br/>SKILL.md]
-        SA[Sub-Agents<br/>.agent.md]
-    end
-
-    INS -.->|"injected into"| AG
-    INS -.->|"injected into"| PF
-    PF -->|"can reference"| AG
-    AG -->|"can invoke"| SK
-    AG -->|"can spawn"| SA
-    SA -->|"can invoke"| SK
-    SA -->|"can spawn"| SA
-
-    style INS fill:#4285f4,color:#fff
-    style PF fill:#fbbc04,color:#000
-    style SK fill:#34a853,color:#fff
-    style AG fill:#ea4335,color:#fff
-    style SA fill:#ea4335,color:#fff
 \`\`\`
-
-Key insight: **Instructions flow DOWN into everything.** They're the
-constitution that all agents, prompt files, and skills inherit.
+  Passive                                                         Autonomous
+  (context)                                                       (action)
+     │                                                                │
+     ▼                                                                ▼
+ Instructions → Prompt files → Skills → Agents → Sub-agents → MCP/Hooks
+     │              │            │         │          │            │
+  always-on     on-demand    model-      persona   isolated    tools &
+  guardrails    recipes      invoked     + tools   delegation  enforcement
+\`\`\`
 
 ---
 
 ### Decision flow — "which one do I need?"
 
 \`\`\`
-START: I want to customize Copilot's behavior
+START: I want to customize Copilot
   │
-  ├─ Is this a rule that should ALWAYS apply?
-  │    YES → Instructions (.instructions.md / copilot-instructions.md)
+  ├─ A rule that should ALWAYS apply (esp. path/glob-scoped)?
+  │     YES → Instructions (.instructions.md / AGENTS.md)
   │
-  ├─ Is this a repeatable recipe I'll invoke by name?
-  │    YES → Prompt File (.prompt.md)
+  ├─ A repeatable, multi-step capability with assets,
+  │  that Copilot should reach for automatically?
+  │     YES → Skill (SKILL.md)         ← default choice in 2026
   │
-  ├─ Is this a capability an agent should have?
-  │    YES → Skill (SKILL.md)
+  ├─ An explicit, IDE-local recipe I trigger by name?
+  │     YES → Prompt file (.prompt.md)
   │
-  ├─ Does it need its own identity, tools, or persona?
-  │    YES → Agent (.agent.md)
+  ├─ A named persona with its own tools/model, shared org-wide?
+  │     YES → Custom agent (agents/NAME.md)
   │
-  └─ Does an agent need to delegate focused work with isolation?
-       YES → Sub-Agent (same .agent.md, spawned by another agent)
-\`\`\``);
+  ├─ Focused subtask that should run isolated from the main thread?
+  │     YES → Sub-agent (delegated at runtime)
+  │
+  ├─ Need external tools or live data (issues, browser, DB)?
+  │     YES → MCP server
+  │
+  └─ Something that must ALWAYS happen at a lifecycle point?
+        YES → Hook (.github/hooks/*.json)
+\`\`\`
 
-slides.push(`# The Multi-Agent Reality
+> **The concepts are layers, not alternatives.** A mature project uses all
+> seven — each at the right level of abstraction.`);
+slides.push(`# IDE & Surface Support
 
-## VS Code as the orchestration hub
+## The same primitive behaves differently per surface
 
 ---
 
-### VS Code 1.109 — the multi-agent hub
+### Support matrix (GitHub's official feature comparison)
 
-Since January 2026, VS Code natively hosts **multiple agent backends**
-side by side:
+\`✓\` supported · \`✗\` not supported · \`P\` preview
+
+| Feature             | VS Code | Visual Studio | JetBrains | Eclipse | Xcode | GitHub.com | Copilot CLI |
+|---------------------|:-------:|:-------------:|:---------:|:-------:|:-----:|:----------:|:-----------:|
+| Custom instructions |    ✓    |       ✓       |     P     |    P    |   P   |     ✓      |      ✓      |
+| Prompt files        |    ✓    |       ✓       |     P     |    ✗    |   P   |     ✗      |      ✗      |
+| Custom agents       |    ✓    |       ✓       |     P     |    P    |   P   |     ✓      |      ✓      |
+| Subagents           |    ✓    |       ✗       |     P     |    P    |   P   |     ✗      |      ✓      |
+| Agent skills        |    ✓    |       ✓       |     P     |    ✗    |   ✗   |     ✓      |      ✓      |
+| Hooks               |    P    |       ✗       |     ✗     |    ✗    |   ✗   |     ✓      |      ✓      |
+| MCP servers         |    ✓    |       ✓       |     ✓     |    ✓    |   ✓   |     ✓      |      ✓      |
+
+---
+
+### What the matrix is telling you
 
 \`\`\`
-┌─────────────────────────────────────────────────────┐
-│                    VS Code 1.109                     │
-│                                                      │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐          │
-│  │  Copilot  │  │  Claude   │  │  Custom  │  ...    │
-│  │  Agent    │  │  Agent    │  │  Agents  │          │
-│  └─────┬────┘  └─────┬────┘  └─────┬────┘          │
-│        │              │              │               │
-│        └──────────────┴──────────────┘               │
-│                       │                              │
-│              Shared workspace                        │
-│              Shared terminal                         │
-│              Shared file system                      │
-│              Shared instruction files                │
-└─────────────────────────────────────────────────────┘
+• MCP servers are the ONLY thing supported everywhere — the universal layer.
+• Prompt files are IDE-only — absent on GitHub.com and the CLI.
+  → For anything that must work on GitHub.com or the CLI, use a SKILL.
+• Hooks are GA where automation runs unattended (GitHub.com + CLI),
+  still preview in the editor (VS Code).
+• Custom instructions, custom agents & skills are the broad, portable core.
 \`\`\`
 
 ---
 
-### Cross-agent instruction files
+### Designing for portability
 
 \`\`\`
-your-repo/
-├── .github/
-│   └── copilot-instructions.md     ← Copilot reads this
-├── AGENTS.md                        ← VS Code agents read this
-├── CLAUDE.md                        ← Claude agent reads this
-└── src/...
+Want it to work EVERYWHERE (IDE + GitHub.com + CLI + Copilot App)?
+   → Custom instructions  +  Skills  +  Custom agents  +  MCP
+
+Editor-only conveniences?
+   → Prompt files (VS Code / Visual Studio)
+
+Unattended / CI-like enforcement?
+   → Hooks (GitHub.com cloud agent + CLI)
 \`\`\`
 
-Write once, get compliance across ecosystems.
+> **Rule of thumb:** Pick the primitive by *where the work runs*, not just by
+> what it does. A beautiful prompt-file workflow is useless to your cloud agent
+> or CLI — there, it has to be a skill.
+
+> **Practice:** GitHub recommends running the **latest stable** IDE, Copilot CLI,
+> and extension versions — preview cells (\`P\`) graduate fast.`);
+slides.push(`# The Copilot App Era
+
+## The desktop home for agent-driven development (GA, June 2026)
 
 ---
 
-### Copilot vs. Claude Code — file conventions
+### The orchestration hub moved
 
-| Concept        | Copilot (VS Code)            | Claude Code               |
-|----------------|------------------------------|---------------------------|
-| Instructions   | \`copilot-instructions.md\`    | \`CLAUDE.md\`               |
-| Modular rules  | \`*.instructions.md\`          | \`.claude/rules/*.md\`      |
-| Skills         | \`.github/skills/\`            | \`.claude/skills/\`         |
-| Agents         | \`.github/agents/*.agent.md\`  | \`.claude/agents/*.md\`     |
-| Hooks          | \`.github/hooks/*.json\`       | \`.claude/hooks/\`          |
-| Memory         | *(session-based)*            | \`.claude/memory.json\`     |
+For years the answer to "where do agents live?" was *VS Code*. In June 2026 the
+**GitHub Copilot App** went GA — a standalone desktop app (macOS, Windows, Linux)
+built natively on GitHub, purpose-built to **orchestrate many agents at once**.
 
-> **The mental model transfers.** Learn it once for Copilot,
-> and you already know 90% of Claude Code's architecture.
-> \`SKILL.md\` is even the same file format across both.`);
+\`\`\`
+┌──────────────────────────────────────────────────────────────┐
+│                     GitHub Copilot App                        │
+│                                                              │
+│  Session ↺ branch+worktree   Session ↺ branch+worktree  …    │
+│  ┌────────────────────────┐  ┌────────────────────────┐      │
+│  │ Canvas: plan / PR /     │  │ Canvas: terminal /      │      │
+│  │ terminal / browser      │  │ browser / diff          │      │
+│  └────────────────────────┘  └────────────────────────┘      │
+│                                                              │
+│  My Work dashboard · Agent merge · Cloud automations         │
+│  Bring your own model · MCP servers · native GitHub context  │
+└──────────────────────────────────────────────────────────────┘
+\`\`\`
 
+---
+
+### What's new at GA
+
+- **Parallel sessions** — start from an issue, PR, or prompt; each runs on its
+  own **branch + worktree**, so agents never step on each other.
+- **Canvases** — bidirectional surfaces where you and the agent operate on the
+  *same* plan, PR, terminal, or browser. Progress is **visible and steerable**,
+  not buried in chat.
+- **Cloud automations** — schedule recurring agent work in the cloud, so it
+  doesn't depend on your machine being awake.
+- **Bring your own model & tools** — pick the model per session; connect
+  external tools through **MCP servers**.
+- **My Work + Agent merge** — one view of every session, issue, PR, and
+  automation; review and merge agent work without context-switching.
+
+---
+
+### Your customizations come along for free
+
+Every primitive in this talk **works in the Copilot App** because it's built on
+the same foundation as the cloud agent and CLI:
+
+\`\`\`
+✓ Custom instructions   ✓ Skills        ✓ Custom agents
+✓ Sub-agents (sessions) ✓ MCP servers   ✓ Hooks
+\`\`\`
+
+Write your skills, agents, and instructions once → they apply in the IDE, on
+GitHub.com, in the CLI, **and** in the Copilot App.
+
+---
+
+### Still cross-agent: AGENTS.md & the open standards
+
+The portability story is stronger than ever — the key formats are **open
+standards** shared across ecosystems:
+
+| Concept        | GitHub Copilot                | Claude Code               |
+|----------------|-------------------------------|---------------------------|
+| Instructions   | \`copilot-instructions.md\` / \`AGENTS.md\` | \`CLAUDE.md\` / \`AGENTS.md\` |
+| Skills         | \`.github/skills/**/SKILL.md\`  | \`.claude/skills/**/SKILL.md\` (same spec) |
+| Agents         | \`.github/agents/*.md\`         | \`.claude/agents/*.md\`     |
+| Tools          | MCP servers                   | MCP servers (same protocol) |
+
+> **Learn the concepts once → apply them everywhere.** \`SKILL.md\`, \`AGENTS.md\`,
+> and MCP are the same across Copilot and Claude. The surface changed; the mental
+> model didn't.
+
+> **Coming next in this series:** a hands-on deck showing the *correct* way to use
+> instructions, skills, agents, MCP, and automations **inside the Copilot App**.`);
+slides.push(`# Scaling to Org & Enterprise
+
+## Distribution, governance, and the cost of customization
+
+---
+
+### What scales today vs. what you work around
+
+| Primitive          | Personal | Repo | Org | Enterprise |
+|--------------------|:--------:|:----:|:---:|:----------:|
+| Custom instructions|    ✓     |  ✓   |  ✓ (GA) |     ✓      |
+| Custom agents      |    ✓     |  ✓   |  ✓  |     ✓      |
+| Agent skills       |    ✓     |  ✓   |  soon | soon      |
+| Hooks              |  ✓ (CLI) |  ✓   |  via repo | via repo |
+| MCP servers        |    ✓     |  ✓   |  via repo settings | via policy |
+
+> **The asymmetry to remember:** **custom agents already distribute org &
+> enterprise-wide; skills don't yet.** So "one persona for every developer" →
+> custom agent today. "One capability everywhere" → vendor a shared skills repo
+> until org skills land.
+
+---
+
+### The shared-skills workaround (field pattern)
+
+\`\`\`
+1. Put skills in a dedicated repo:        acme/copilot-skills
+2. Vendor them into each project:
+     - a checked-in skills.sh + lockfile  (npm-package style), or
+     - a Copilot plugin that bundles them
+3. Pin versions so every dev gets the SAME, latest, vetted skills.
+4. Don't let devs pull random skills from the internet → review & vet first.
+\`\`\`
+
+This answers the #1 enterprise question: *"How do I deploy this to all my devs
+easily?"* — with versioning, consistency, and supply-chain safety.
+
+> **Where this is heading:** internal signals point to **plugins and a Copilot
+> plugin marketplace** (with **enterprise-managed plugins**) becoming the
+> sanctioned path for org-wide skill/agent distribution. The trajectory is
+> **skills → plugins → centrally governed standardization** — so design your
+> shared-skills repo today in a way you can later publish as a plugin.
+
+---
+
+### Governance checklist
+
+\`\`\`
+✓ Org custom instructions   → baseline standards, set once (GA)
+✓ Custom agents at org/ent   → standard personas (reviewer, auditor)
+✓ preToolUse hooks           → block dangerous commands, scan for secrets
+✓ Vetted MCP servers         → approved tools only; no rogue integrations
+✓ A skills review process    → treat skills like dependencies (PRs, owners)
+\`\`\`
+
+---
+
+### The cost dimension — new in the usage-based era
+
+With **usage-based billing**, customization isn't just about quality — it's about
+**tokens**. Every always-on byte is paid for on every request.
+
+\`\`\`
+Always-on (instructions)  → costs tokens on EVERY request → keep it lean
+Loaded-on-demand (skills) → costs tokens only when relevant → cheaper at scale
+Model choice per session  → match model to task; don't pay frontier prices
+                            for boilerplate
+\`\`\`
+
+| Symptom                          | Fix                                            |
+|----------------------------------|------------------------------------------------|
+| Giant \`copilot-instructions.md\`  | Split into \`*.instructions.md\`; move how-to into skills |
+| Everything in always-on context  | Convert procedures to **skills** (loaded only when needed) |
+| One expensive model for all work | Pick the model per **session/agent** by task   |
+| Re-explaining the same task      | Encode it once as a skill; stop paying to re-prompt |
+
+> **Rule of thumb:** Put *rules* in always-on instructions (small), put
+> *procedures* in on-demand skills (loaded only when relevant). That's better
+> answers **and** a smaller bill.`);
 slides.push(`# Practical Operating Model
 
-## The five-step plan you can use tomorrow
+## The plan you can use tomorrow — skills-first edition
 
 ---
 
-### Step 1: Write your repo's constitution
+### Step 1 — Write your repo's constitution
 
-Create \`.github/copilot-instructions.md\` — your stack, build commands, and non-negotiable rules.
+\`.github/copilot-instructions.md\` (and/or \`AGENTS.md\` for cross-agent reach):
 
-**Time: 15 minutes. Impact: Every Copilot interaction improves immediately.**
+\`\`\`markdown
+# Project: [Name]
+## Stack          [language, framework, db]
+## Build & test   [build] · [test] · [lint]
+## Non-negotiables [top 5–10 standards, security, architecture]
+\`\`\`
+
+**15 min. Every Copilot interaction improves immediately. Keep it lean — it's
+billed on every request.**
 
 ---
 
-### Step 2: Add path-specific instructions
+### Step 2 — Add path-specific instructions
+
+The one job only instructions can do (\`applyTo\` globs):
 
 \`\`\`
 .github/instructions/
 ├── api-routes.instructions.md       → applyTo: 'src/routes/**'
 ├── react-components.instructions.md → applyTo: 'src/components/**'
-├── database.instructions.md         → applyTo: 'src/db/**'
 └── tests.instructions.md            → applyTo: '**/*.test.ts'
 \`\`\`
 
-**Time: 30 minutes. Impact: Context-aware guidance without noise.**
+**30 min. Context-aware guidance without noise.**
 
 ---
 
-### Step 3: Create your first prompt files
+### Step 3 — Default to skills for repeatable work
+
+Encode your team's common procedures as skills — they auto-load, ship assets,
+and work in the IDE, on GitHub.com, in the CLI, and in the Copilot App:
 
 \`\`\`
-.github/prompts/
-├── new-endpoint.prompt.md      ← "scaffold a REST endpoint"
-├── add-test-coverage.prompt.md ← "add tests for uncovered code"
-└── fix-ci.prompt.md            ← "diagnose and fix the CI failure"
+.github/skills/
+├── new-endpoint/SKILL.md        ← scaffold a validated REST endpoint
+├── create-migration/SKILL.md    ← diff schema → SQL (+ templates/)
+└── debug-ci/SKILL.md            ← triage a failing GitHub Action
 \`\`\`
 
-**Time: 1 hour. Impact: Repeatable, high-quality task execution.**
+**1–2 hrs. This is where most of your leverage now lives.**
+*(Keep tiny prompt files only where you want an explicit, IDE-local trigger.)*
 
 ---
 
-### Step 4: Build your first skill &nbsp;&nbsp;|&nbsp;&nbsp; Step 5: Define specialist agents
+### Step 4 — Define specialist agents (and scale them)
 
 \`\`\`
-.github/skills/                .github/agents/
-└── create-migration/          ├── implementer.agent.md
-    ├── SKILL.md               ├── reviewer.agent.md
-    └── templates/             └── planner.agent.md
-        └── migration.sql
+.github/agents/            ← repo-level
+├── implementer.md   ├── reviewer.md   ├── planner.md
+
+org .github / .github-private → push standard personas org/enterprise-wide
 \`\`\`
+
+**1–2 hrs. Personas + tool restrictions + per-agent model choice.**
+
+---
+
+### Step 5 — Add tools & enforcement
+
+\`\`\`
+MCP servers   → external tools/data (GitHub, browser, DB)
+Hooks         → guaranteed actions (format on edit, block secrets via preToolUse)
+\`\`\`
+
+**Now Copilot can reach the outside world and you have deterministic guardrails.**
 
 ---
 
 ### The maturity curve
 
 \`\`\`
-Week 1          Week 2-3          Month 2           Month 3+
-  │                │                 │                  │
-  ▼                ▼                 ▼                  ▼
-
-┌────────┐    ┌──────────┐    ┌──────────┐    ┌────────────────┐
-│ Instruc-│    │ + Prompt │    │ + Skills │    │ + Agents &     │
-│ tions   │ →  │   Files  │ →  │          │ →  │   Sub-Agents   │
-│ only    │    │          │    │          │    │                │
-└────────┘    └──────────┘    └──────────┘    └────────────────┘
-
-"Copilot        "Copilot         "Copilot         "Copilot runs
- follows our     runs our         has our           our development
- standards"      playbook"        expertise"        workflow"
+Day 1            Week 1            Month 1            Month 2+
+  │                │                  │                  │
+  ▼                ▼                  ▼                  ▼
+┌────────┐   ┌──────────────┐   ┌──────────────┐   ┌────────────────┐
+│ Instruc-│   │ + path rules │   │ + Skills     │   │ + Agents, MCP, │
+│ tions   │ → │  (applyTo)   │ → │ (the core)   │ → │   Hooks; scale │
+│         │   │              │   │              │   │   org/ent      │
+└────────┘   └──────────────┘   └──────────────┘   └────────────────┘
+"follows our  "context-aware"   "has our         "runs our workflow,
+ standards"                      expertise"        governed at scale"
 \`\`\`
 
-> **You don't need all five on day one.**
-> Start with instructions. Add layers as your team's AI fluency grows.`);
+---
 
+### Common pitfalls
+
+| Pitfall                              | Fix                                          |
+|--------------------------------------|----------------------------------------------|
+| Giant always-on instructions         | Split by \`applyTo\`; move how-to into skills  |
+| Building a prompt file for everything| Default to a **skill** (portable, auto-loaded)|
+| Skill that does too many things      | One skill = one verb ("deploy", "migrate")   |
+| Agent without tool restrictions      | Always set \`tools:\` in frontmatter           |
+| Hand-rolling org rollout per repo    | Org instructions + org/ent agents + skills repo |
+
+> **You don't need all seven on day one.** Start with instructions, make skills
+> your default, and add agents, MCP, and hooks as your team's AI fluency grows.`);
 slides.push(`# Handoffs
 
-## Guided workflows between agents
+## Guided workflows between agents — user in the loop
 
 ---
 
 ### What they are
 
 Handoffs let an agent **recommend the next agent** to the user in a structured
-way. Instead of the user needing to know which agent to call next, the
-current agent suggests it.
+way. Instead of the user needing to know which agent to select next, the current
+agent suggests it — as a clickable next step.
 
 This is **not** the same as sub-agents. Handoffs keep the user in control —
-they're suggestions, not autonomous delegation.
+they're suggestions, not autonomous delegation. Custom agents are the cheat
+sheet's pick for *"processes with distinct stages that need strict handoffs."*
 
 ---
 
 ### The difference
 
+\`\`\`
+Sub-Agent:    Agent A spawns Agent B at runtime, in isolation
+              User sees only the final result
+              Agent A decides when and what to delegate
+
+Handoff:      Agent A says "I recommend @reviewer for the next step"
+              User decides whether to follow the recommendation
+              User stays in the driver's seat
+\`\`\`
+
 \`\`\`mermaid
 graph LR
     subgraph "Sub-Agent (autonomous)"
         A1[Planner] -->|spawns| B1[Implementer]
-        B1 -->|result| A1
+        B1 -->|summary| A1
     end
-
     subgraph "Handoff (guided)"
         A2[Planner] -.->|"suggests @implementer"| U[User]
         U -->|"@implementer do X"| B2[Implementer]
     end
-
     style A1 fill:#1a73e8,color:#fff
     style B1 fill:#34a853,color:#fff
     style A2 fill:#1a73e8,color:#fff
@@ -1074,7 +1570,11 @@ graph LR
 
 ### Defining handoffs in an agent
 
-\`\`\`yaml
+\`\`\`markdown
+---
+name: planner
+description: 'Break down feature requests and guide implementation'
+tools: ['search', 'edit']
 handoffs:
   - label: Start Implementation
     agent: implementer
@@ -1083,10 +1583,20 @@ handoffs:
   - label: Review Changes
     agent: reviewer
     prompt: Review the implementation for bugs and style issues.
+  - label: Security Audit
+    agent: security
+    prompt: Audit the changes for OWASP Top 10 vulnerabilities.
+---
+
+# Planner
+When you've finished breaking down a feature:
+1. Present the task list to the user.
+2. Recommend which agent should handle each task.
+3. Suggest starting with the implementer for the first task.
 \`\`\`
 
-When the agent finishes, VS Code shows clickable handoff buttons.
-If \`send: true\`, the prompt auto-submits to the next agent.
+When the planner finishes, the UI shows clickable handoff buttons. With
+\`send: true\`, the prompt auto-submits to the next agent.
 
 ---
 
@@ -1105,30 +1615,35 @@ If \`send: true\`, the prompt auto-submits to the next agent.
 \`\`\`
 
 > **Rule of thumb:** Handoffs are training wheels for multi-agent workflows.
-> Once your team trusts the flow, switch to sub-agents for speed.`);
-
+> Once your team trusts the flow, graduate to sub-agents — or to **parallel
+> sessions in the Copilot App** — for speed.`);
 slides.push(`# Key Takeaways
 
-## Five concepts, five sentences
+## Seven primitives, one mental model
 
 ---
 
 ### The one-liner for each
 
 \`\`\`
-┌─────────────────────────────────────────────────────────────────┐
-│                                                                  │
-│  Instructions   "Always do this"         → your repo's laws      │
-│                                                                  │
-│  Prompt Files   "When I ask, do this"    → saved recipes         │
-│                                                                  │
-│  Skills         "Here's how to do this"  → teachable abilities   │
-│                                                                  │
-│  Agents         "You are this person"    → autonomous personas   │
-│                                                                  │
-│  Sub-Agents     "Delegate this part"     → isolated delegation   │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────┐
+│                                                                    │
+│  Instructions   "Always do this"          → your repo's laws       │
+│                                                                    │
+│  Prompt Files   "When I ask, do this"     → IDE-local recipes      │
+│                                                                    │
+│  Skills         "Here's how to do this"   → teachable, auto-loaded │
+│                                              (your 2026 default)   │
+│                                                                    │
+│  Agents         "You are this person"     → personas, org-scoped   │
+│                                                                    │
+│  Sub-Agents     "Delegate this part"      → isolated, at runtime   │
+│                                                                    │
+│  MCP Servers    "Use this tool / data"    → reach outside the repo │
+│                                                                    │
+│  Hooks          "This must always happen" → deterministic guardrails│
+│                                                                    │
+└───────────────────────────────────────────────────────────────────┘
 \`\`\`
 
 ---
@@ -1138,43 +1653,40 @@ slides.push(`# Key Takeaways
 **1. They're layers, not alternatives**
 
 \`\`\`
-Instructions  ⊂  Prompt Files  ⊂  Skills  ⊂  Agents  ⊂  Sub-Agents
-     ↑                                                        ↑
-  foundation                                             orchestration
+Instructions ⊂ Skills ⊂ Agents ⊂ Sub-Agents  +  MCP (tools)  +  Hooks (enforcement)
+     ↑                                    ↑
+  foundation                         orchestration
 \`\`\`
+
+You use all seven — each at the right level.
 
 ---
 
-**2. Start simple, add complexity only when needed**
+**2. In 2026, default to a skill**
 
 \`\`\`
-Week 1:  copilot-instructions.md                ← start here
-Week 2:  + path-specific *.instructions.md
-Week 3:  + .prompt.md files for common tasks
-Month 2: + SKILL.md for repeatable capabilities
-Month 3: + .agent.md for specialist personas
-         + sub-agents for orchestration
+Glob-scoped, always-on rule?     → Instructions
+A named persona, org-wide?       → Custom agent
+External tool or live data?      → MCP server
+Must always happen?              → Hook
+Everything else repeatable?      → Skill   ← start here
 \`\`\`
+
+Skills are absorbing prompt files because a skill does more *and* auto-loads,
+ships assets, and works across every surface.
 
 ---
 
-**3. The mental model is portable**
+**3. The mental model is portable — and the surface is now the Copilot App**
 
 \`\`\`
-Same concepts, different file paths:
+Same concepts, open standards:
+  AGENTS.md   → Copilot + Claude + third-party agents
+  SKILL.md    → identical spec across ecosystems
+  MCP         → one protocol, every agent
 
-  Copilot:      .github/copilot-instructions.md
-  Claude Code:  CLAUDE.md
-  VS Code:      AGENTS.md
-
-  Copilot:      .github/skills/X/SKILL.md
-  Claude Code:  .claude/skills/X/SKILL.md
-
-  Copilot:      .github/agents/X.agent.md
-  Claude Code:  .claude/agents/X.md
+Same customizations run in: VS Code · GitHub.com · Copilot CLI · Copilot App
 \`\`\`
-
-Learn the concepts once → apply them everywhere.
 
 ---
 
@@ -1182,12 +1694,11 @@ Learn the concepts once → apply them everywhere.
 
 \`\`\`
  ┌──────────────────────────────────────────────┐
+ │   touch AGENTS.md                             │
+ │   mkdir -p .github/skills/my-first-skill      │
+ │   $EDITOR .github/skills/my-first-skill/SKILL.md │
  │                                               │
- │   mkdir -p .github/instructions               │
- │   touch .github/copilot-instructions.md       │
- │                                               │
- │   # That's it. You've started.                │
- │                                               │
+ │   # Constitution + first skill. You've started.│
  └──────────────────────────────────────────────┘
 \`\`\`
 
@@ -1195,170 +1706,132 @@ Learn the concepts once → apply them everywhere.
 
 ---
 
-*Thank you*`);
-
-slides.push(`# Bonus: Hooks
-
-## Deterministic automation at agent lifecycle points
-
----
-
-### What they are
-
-Hooks are **shell commands** that execute at key points during an agent session.
-Unlike instructions (which guide the AI), hooks run **your code** with
-guaranteed outcomes — no matter how the agent is prompted.
-
-> **Status:** Preview — VS Code 1.109.3+
-
----
-
-### Why hooks matter
-
-\`\`\`
-Without hooks:
-  "Hey Copilot, please run prettier after editing files"
-  → Sometimes it does. Sometimes it forgets. Non-deterministic.
-
-With hooks:
-  PostToolUse hook → prettier runs EVERY time a file is edited.
-  → Deterministic. Guaranteed. No prompt required.
-\`\`\`
-
-Instructions *suggest*. Hooks *enforce*.
-
----
-
-### The eight lifecycle events
-
-| Event              | Fires when…                            | Use case                         |
-|--------------------|----------------------------------------|----------------------------------|
-| \`SessionStart\`     | New agent session begins               | Inject project context           |
-| \`UserPromptSubmit\` | User sends a prompt                    | Audit requests                   |
-| \`PreToolUse\`       | Before any tool runs                   | Block dangerous operations       |
-| \`PostToolUse\`      | After a tool completes                 | Auto-format, lint, log           |
-| \`PreCompact\`       | Before context is compacted            | Export state before truncation   |
-| \`SubagentStart\`    | Subagent is spawned                    | Track nested agent usage         |
-| \`SubagentStop\`     | Subagent completes                     | Aggregate results                |
-| \`Stop\`             | Agent session ends                     | Generate reports, cleanup        |
-
----
-
-### Real-world scenario: auto-format + auto-lint on every edit
-
-\`\`\`json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "type": "command",
-        "command": "npx prettier --write \\"$TOOL_INPUT_FILE_PATH\\"",
-        "windows": "npx prettier --write \\"%TOOL_INPUT_FILE_PATH%\\""
-      },
-      {
-        "type": "command",
-        "command": "npx eslint --fix \\"$TOOL_INPUT_FILE_PATH\\"",
-        "windows": "npx eslint --fix \\"%TOOL_INPUT_FILE_PATH%\\"",
-        "timeout": 15
-      }
-    ]
-  }
-}
-\`\`\`
-
-That's it. Two hooks, one file. Every time the agent edits a file:
-1. Prettier formats it &nbsp; 2. ESLint fixes what it can
-
-No instructions needed. No "please remember to format." It just happens.
-
----
-
-### Hooks vs. Instructions — complementary, not competing
-
-\`\`\`
-┌────────────────────────────────┬──────────────────────────────────┐
-│         Instructions           │            Hooks                 │
-├────────────────────────────────┼──────────────────────────────────┤
-│ Non-deterministic (guidance)   │ Deterministic (guaranteed)       │
-│ Influence AI decisions         │ Execute your code                │
-│ "Please run tests"             │ Tests run. Period.               │
-│ Applied to AI context          │ Run as shell commands            │
-│ Can be overridden by prompts   │ Cannot be bypassed by prompts   │
-└────────────────────────────────┴──────────────────────────────────┘
-\`\`\`
-
-> **Rule of thumb:** Instructions tell the agent what to *think*.
-> Hooks control what *actually happens*.`);
-
+*Thank you* · Next in this series: **using these primitives correctly inside the
+GitHub Copilot App.**`);
 slides.push(`# Sources & Further Reading
 
----
-
-### GitHub Copilot — VS Code Docs
-
-| #  | Topic                      | Link |
-|----|----------------------------|------|
-| 1  | Custom Agents              | [code.visualstudio.com/docs/copilot/customization/custom-agents](https://code.visualstudio.com/docs/copilot/customization/custom-agents) |
-| 2  | Agents Overview            | [code.visualstudio.com/docs/copilot/agents/overview](https://code.visualstudio.com/docs/copilot/agents/overview) |
-| 3  | Sub-Agents                 | [code.visualstudio.com/docs/copilot/agents/subagents](https://code.visualstudio.com/docs/copilot/agents/subagents) |
-| 4  | Custom Instructions        | [code.visualstudio.com/docs/copilot/customization/custom-instructions](https://code.visualstudio.com/docs/copilot/customization/custom-instructions) |
-| 5  | Prompt Files               | [code.visualstudio.com/docs/copilot/customization/prompt-files](https://code.visualstudio.com/docs/copilot/customization/prompt-files) |
-| 6  | Agent Skills               | [code.visualstudio.com/docs/copilot/customization/agent-skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills) |
-| 7  | Hooks (Preview)            | [code.visualstudio.com/docs/copilot/customization/hooks](https://code.visualstudio.com/docs/copilot/customization/hooks) |
+## Everything cited in this talk, linked for your convenience
 
 ---
 
-### GitHub Copilot — GitHub Docs
+### GitHub Copilot — the authoritative references
 
-| #  | Topic | Link |
-|----|-------|------|
-| 8  | Repository Custom Instructions | [docs.github.com/…/add-repository-instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions) |
-| 9  | Prompt Files Examples          | [docs.github.com/…/prompt-files](https://docs.github.com/en/copilot/tutorials/customization-library/prompt-files) |
-| 10 | Creating Agent Skills (CLI)    | [docs.github.com/…/create-skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/create-skills) |
-
----
-
-### Claude Code — Anthropic Docs
-
-| # | Topic | Link |
-|---|-------|------|
-| 13 | Memory | [code.claude.com/docs/en/memory](https://code.claude.com/docs/en/memory) |
-| 14 | Skills | [code.claude.com/docs/en/skills](https://code.claude.com/docs/en/skills) |
-| 15 | Sub-Agents | [code.claude.com/docs/en/sub-agents](https://code.claude.com/docs/en/sub-agents) |
-| 16 | Hooks | [code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks) |
-
----
-
-### Context Engineering
-
-| # | Topic | Link |
-|---|-------|------|
-| 17 | Effective Context Engineering for AI Agents | [anthropic.com/engineering/…](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) |
+| #  | Topic                                | Link                                                                                                     |
+|----|--------------------------------------|----------------------------------------------------------------------------------------------------------|
+| 1  | **Customization cheat sheet** (the backbone of this deck) | [docs.github.com/en/copilot/reference/customization-cheat-sheet](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) |
+| 2  | Copilot feature matrix (by IDE)      | [docs.github.com/en/copilot/reference/copilot-feature-matrix](https://docs.github.com/en/copilot/reference/copilot-feature-matrix) |
+| 3  | Response customization (instructions & prompt files) | [docs.github.com/en/copilot/concepts/prompting/response-customization](https://docs.github.com/en/copilot/concepts/prompting/response-customization) |
+| 4  | Support for different types of custom instructions | [docs.github.com/en/copilot/reference/custom-instructions-support](https://docs.github.com/en/copilot/reference/custom-instructions-support) |
+| 5  | About custom agents                  | [docs.github.com/en/copilot/concepts/agents/cloud-agent/about-custom-agents](https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-custom-agents) |
+| 6  | About agent skills                   | [docs.github.com/en/copilot/concepts/agents/about-agent-skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) |
+| 7  | Adding agent skills (cloud agent)    | [docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/add-skills](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/add-skills) |
+| 8  | Adding agent skills (Copilot CLI)    | [docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills) |
+| 9  | About hooks                          | [docs.github.com/en/copilot/concepts/agents/hooks](https://docs.github.com/en/copilot/concepts/agents/hooks) |
+| 10 | Hooks reference                      | [docs.github.com/en/copilot/reference/hooks-reference](https://docs.github.com/en/copilot/reference/hooks-reference) |
+| 11 | About MCP                            | [docs.github.com/en/copilot/concepts/context/mcp](https://docs.github.com/en/copilot/concepts/context/mcp) |
+| 12 | Subagents (chat in IDE)              | [docs.github.com/en/copilot/how-tos/chat-with-copilot/chat-in-ide#using-subagents](https://docs.github.com/en/copilot/how-tos/chat-with-copilot/chat-in-ide) |
+| 13 | Customization library (examples)     | [docs.github.com/en/copilot/tutorials/customization-library](https://docs.github.com/en/copilot/tutorials/customization-library) |
 
 ---
 
-> All links verified as of **February 24, 2026**.`);
+### The GitHub Copilot App (GA)
 
-// ── slide titles for picker ──
+| #  | Topic                                | Link                                                                                                     |
+|----|--------------------------------------|----------------------------------------------------------------------------------------------------------|
+| 14 | Copilot App — GA changelog (Jun 17, 2026) | [github.blog/changelog/2026-06-17-github-copilot-app-generally-available](https://github.blog/changelog/2026-06-17-github-copilot-app-generally-available/) |
+| 15 | Copilot App — the agent-native desktop experience | [github.blog/news-insights/product-news/github-copilot-app-the-agent-native-desktop-experience](https://github.blog/news-insights/product-news/github-copilot-app-the-agent-native-desktop-experience/) |
+| 16 | Copilot App — product page           | [github.com/features/ai/github-app](https://github.com/features/ai/github-app) |
+| 17 | Copilot App — getting started docs   | [docs.github.com/copilot/how-tos/github-copilot-app/getting-started](https://docs.github.com/en/copilot/how-tos/github-copilot-app/getting-started) |
+| 18 | Customizing the Copilot App          | [docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app) |
+
+---
+
+### Open standards & community
+
+| #  | Topic                                | Link                                                                                                     |
+|----|--------------------------------------|----------------------------------------------------------------------------------------------------------|
+| 19 | Agent Skills open specification      | [github.com/agentskills/agentskills](https://github.com/agentskills/agentskills) |
+| 20 | \`github/awesome-copilot\` (skills, agents, prompts) | [github.com/github/awesome-copilot](https://github.com/github/awesome-copilot) |
+| 21 | \`anthropics/skills\` (open skill library) | [github.com/anthropics/skills](https://github.com/anthropics/skills) |
+| 22 | AGENTS.md — the open agent instructions standard | [agents.md](https://agents.md) |
+| 23 | Model Context Protocol               | [modelcontextprotocol.io](https://modelcontextprotocol.io) |
+
+---
+
+### Claude Code — for cross-agent context
+
+| #  | Topic                      | Link                                                                                           |
+|----|----------------------------|------------------------------------------------------------------------------------------------|
+| 24 | Memory                     | [code.claude.com/docs/en/memory](https://code.claude.com/docs/en/memory)                       |
+| 25 | Skills                     | [code.claude.com/docs/en/skills](https://code.claude.com/docs/en/skills)                       |
+| 26 | Sub-Agents                 | [code.claude.com/docs/en/sub-agents](https://code.claude.com/docs/en/sub-agents)               |
+| 27 | Hooks                      | [code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks)                         |
+
+---
+
+### Context engineering (thought leadership)
+
+| #  | Topic                                          | Link                                                                                                                     |
+|----|------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
+| 28 | Effective Context Engineering for AI Agents    | [anthropic.com/engineering/effective-context-engineering-for-ai-agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) |
+
+---
+
+### Quick-reference by slide topic
+
+| Slide topic                 | Primary sources       |
+|-----------------------------|-----------------------|
+| Instructions                | #1, #3, #4            |
+| Prompt files                | #1, #3                |
+| Skills / skills-first shift | #1, #6, #7, #8, #19, #20, #21 |
+| Custom agents               | #1, #5                |
+| Sub-agents                  | #1, #12               |
+| MCP servers                 | #1, #11, #23          |
+| Hooks                       | #1, #9, #10           |
+| The Spectrum / IDE matrix   | #1, #2                |
+| The Copilot App era         | #14, #15, #16, #17, #18 |
+| Org & enterprise scaling    | #1, #5, #6            |
+| Cross-agent / standards     | #22, #23, #24–#27     |
+| Context engineering         | #28                   |
+
+---
+
+> All links verified against live documentation as of **June 24, 2026**.
+> AI moves FAST — if a status (GA / preview) looks off, it may simply be later
+> than June 2026. Check the [cheat sheet](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) (#1) for the current truth.`);
+// Insert one slides.push(`...`); per slide file here.
+// Example:
+// slides.push(`# My First Slide\n\nHello world.`);
+// slides.push(`# Second Slide\n\n- Bullet one\n- Bullet two`);
+
+// ══════════════════════════════════════════════════════════
+// SLIDE TITLES — for the picker overlay
+// ══════════════════════════════════════════════════════════
 const titles = [
-  '0 — Title',
+  '0 — Agents, Skills, Prompts, Instructions, MCP & Hooks',
   '1 — The Problem',
   '2 — The Mental Model',
   '3 — Instructions',
   '4 — Prompt Files',
   '5 — Skills',
-  '6 — Agents',
-  '7 — Sub-Agents',
-  '8 — The Spectrum',
-  '9 — Multi-Agent Reality',
-  '10 — Practical Operating Model',
-  '11 — Handoffs',
-  '12 — Key Takeaways',
-  '13 — Bonus: Hooks',
+  '6 — The Skills-First Shift',
+  '7 — Agents (Custom Agents)',
+  '8 — Sub-Agents',
+  '9 — MCP Servers',
+  '10 — Hooks',
+  '11 — The Spectrum',
+  '12 — IDE & Surface Support',
+  '13 — The Copilot App Era',
+  '14 — Scaling to Org & Enterprise',
+  '15 — Practical Operating Model',
+  '16 — Handoffs',
+  '17 — Key Takeaways',
   'Sources & Further Reading'
 ];
 
-// ── init ──
+// ══════════════════════════════════════════════════════════
+// ENGINE — do not modify below this line
+// ══════════════════════════════════════════════════════════
 let current = 0;
 const deck = document.getElementById('deck');
 const counter = document.getElementById('counter');
@@ -1368,10 +1841,8 @@ const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
 const btnList = document.getElementById('btn-list');
 
-// configure marked
 marked.setOptions({ breaks: true, gfm: true });
 
-// ── build slides ──
 slides.forEach((md, i) => {
   const el = document.createElement('div');
   el.className = 'slide' + (i === 0 ? ' active' : '');
@@ -1379,7 +1850,6 @@ slides.forEach((md, i) => {
   deck.appendChild(el);
 });
 
-// ── build picker ──
 titles.forEach((t, i) => {
   const d = document.createElement('div');
   d.className = 'pick-item' + (i === 0 ? ' active' : '');
@@ -1397,7 +1867,6 @@ function updateUI() {
   btnNext.disabled = current === slides.length - 1;
   picker.querySelectorAll('.pick-item').forEach((el, i) =>
     el.classList.toggle('active', i === current));
-  // scroll to top of new slide
   deck.querySelector('.slide.active').scrollTop = 0;
 }
 
@@ -1426,12 +1895,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'End') { e.preventDefault(); goTo(slides.length - 1); }
 });
 
-// close picker when clicking outside
 document.addEventListener('click', (e) => {
   if (!picker.contains(e.target) && e.target !== btnList) closePicker();
 });
 
-// ── mermaid ──
 mermaid.initialize({
   startOnLoad: false,
   theme: 'dark',

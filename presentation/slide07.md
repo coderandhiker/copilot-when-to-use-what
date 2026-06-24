@@ -1,175 +1,93 @@
-# Sub-Agents
+# Agents (Custom Agents)
 
-## Delegation with isolation — agents calling agents
+## Specialist personas — now scaling to org & enterprise
 
 ---
 
 ### What they are
 
-A sub-agent is an **agent that another agent spawns** to handle a focused
-sub-task. The key word is *isolation* — each sub-agent gets its own context
-window, preventing one task's details from polluting another.
+A custom agent is a **specialist persona** with its own instructions, **tool
+restrictions**, context, and (optionally) model. You pick one from the agent
+dropdown in your IDE, on GitHub, or in the Copilot CLI.
 
-Sub-agents are **not a new file format**. They use the same `.agent.md` files.
-What makes them "sub" is that they're invoked by another agent, not by you.
+> **Trigger:** Manual (agent dropdown / selector) · **Best for:** projects or
+> processes with distinct stages that need specialized capabilities or
+> **strict handoffs** (e.g. a read-only auditor, a React reviewer).
 
 ---
 
-### How it works
+### Where agents live — the big 2026 update
 
-```mermaid
-graph TD
-    U[You] -->|"@planner build auth"| P[Planner Agent]
-    P -->|spawns| I[Implementer Sub-Agent]
-    P -->|spawns| T[Tester Sub-Agent]
-    P -->|spawns| R[Reviewer Sub-Agent]
-    I -->|code changes| P
-    T -->|test results| P
-    R -->|review notes| P
-    P -->|final summary| U
-
-    style U fill:#333,color:#fff
-    style P fill:#1a73e8,color:#fff
-    style I fill:#34a853,color:#fff
-    style T fill:#34a853,color:#fff
-    style R fill:#34a853,color:#fff
+```
+Repository:    .github/agents/AGENT-NAME.md
+Organization:  /agents/AGENT-NAME.md   in the org's .github
+               or .github-private repository
+Enterprise:    /agents/AGENT-NAME.md   in a designated .github-private repo
+Personal:      your user profile (follows you across repos)
 ```
 
-**You talk to the planner. The planner delegates. You get the result.**
+> **This is what skills don't have yet.** Custom agents already distribute at
+> **org and enterprise** scope — so when a customer asks "how do I push one
+> standard persona to every developer?", the answer today is a **custom agent**,
+> not a skill.
 
 ---
 
-### Agent-initiated delegation
-
-The planner doesn't need special syntax. It uses the `runSubagent` tool
-(or `agent` tool) that Copilot provides:
+### Anatomy of an agent file
 
 ```markdown
-<!-- .github/agents/planner.agent.md -->
 ---
-name: 'planner'
-description: 'Orchestrates feature implementation across specialist agents'
-tools:
-  - read_file
-  - runSubagent
-agents:
-  - implementer
-  - tester
-  - reviewer
+name: reviewer
+description: 'Senior code reviewer — catches bugs, style issues, security gaps'
+tools: ['search', 'edit', 'runInTerminal']
+model: claude-sonnet-4.5
 ---
 
-# Planner
+# Code Reviewer
+You are a senior engineer performing a thorough review.
 
-You are a senior technical lead. When given a feature request:
+## Approach
+1. Read the changed files to understand what was modified.
+2. Check for logic errors, security issues, performance, and style.
+3. Run the test suite before concluding "no issues found."
 
-1. Analyze the requirements and create a task breakdown
-2. Delegate coding tasks to @implementer
-3. Delegate test writing to @tester
-4. Delegate review to @reviewer
-5. Synthesize results and report back to the user
-
-## Delegation rules
-- Each sub-agent gets a focused, self-contained task description
-- Include all necessary context in the delegation prompt
-- Sub-agents run in isolation — they cannot see each other's work
-- You are responsible for integrating their outputs
+## Constraints
+- Never modify code directly — only suggest changes.
+- Always run tests before concluding.
 ```
 
 ---
 
-### Parallel execution
-
-Sub-agents can run **in parallel** when their tasks are independent:
+### Invoking an agent
 
 ```
-Planner decides:
-  ├── @implementer: "Build the TOTP verification endpoint"     ─┐
-  ├── @implementer: "Build the TOTP setup endpoint"            ─┤ parallel
-  └── @doc-writer:  "Draft API docs for the TOTP endpoints"    ─┘
-                                                                 │
-  Then sequentially:                                             ▼
-  └── @tester: "Write integration tests for both endpoints"
-  └── @reviewer: "Review all changes"
+[select @reviewer]  Review the changes in my branch, focus on the auth module
+[select @planner]   Break down: "Add two-factor auth via TOTP"
+[select @implementer]  Build the TOTP endpoint following @planner's plan
 ```
+
+Restrict tools to enforce behavior: a `read-only auditor` with no `edit` tool
+*cannot* change code, no matter how it's prompted.
 
 ---
 
-### Controlling sub-agent access
-
-```yaml
-# Frontmatter in an agent file
-
-# This agent CAN be invoked by other agents (default)
-user-invokable: true
-
-# This agent can ONLY be used as a sub-agent (not @mentionable by user)
-user-invokable: false
-disable-model-invocation: false
-
-# This agent can ONLY be invoked by user (never as sub-agent)
-user-invokable: true
-disable-model-invocation: true
-```
+### What separates agents from the rest
 
 ```
-┌──────────────────────────┬───────────┬──────────────┐
-│ Setting                  │ User can  │ Agent can    │
-│                          │ @mention  │ spawn as sub │
-├──────────────────────────┼───────────┼──────────────┤
-│ (defaults)               │    ✅     │      ✅      │
-│ user-invokable: false    │    ❌     │      ✅      │
-│ disable-model-invocation │    ✅     │      ❌      │
-│   : true                 │           │              │
-└──────────────────────────┴───────────┴──────────────┘
+┌──────────────┬───────────┬──────────┬──────────┬──────────┐
+│              │Instructions│ Prompts  │ Skills   │ Agents   │
+├──────────────┼───────────┼──────────┼──────────┼──────────┤
+│ Has identity │     ❌     │    ❌    │    ❌    │    ✅    │
+│ Restricts    │     ❌     │    ❌    │    ❌    │    ✅    │
+│   tools      │           │          │          │          │
+│ Own model    │     ❌     │    ❌    │    ❌    │    ✅    │
+│ Org/Ent      │     ✅     │    ❌    │   soon   │    ✅    │
+│   scoped     │           │          │          │          │
+│ Manually     │     ❌     │    ✅    │    ❌    │    ✅    │
+│   selected   │           │          │  (auto)  │          │
+└──────────────┴───────────┴──────────┴──────────┴──────────┘
 ```
 
----
-
-### Agent vs. Sub-Agent — same file, different role
-
-```
-                    ┌──────────────────┐
-                    │  .agent.md file  │
-                    └────────┬─────────┘
-                             │
-                ┌────────────┴────────────┐
-                │                         │
-        ┌───────▼───────┐       ┌─────────▼────────┐
-        │    Agent       │       │   Sub-Agent       │
-        │  (user-facing) │       │  (agent-facing)   │
-        ├────────────────┤       ├──────────────────-─┤
-        │ You @mention   │       │ Another agent      │
-        │ Full context   │       │   spawns it        │
-        │ Direct convo   │       │ Isolated context   │
-        │ Sees your chat │       │ Sees only its task │
-        └────────────────┘       └────────────────────┘
-```
-
-The **same** `reviewer.agent.md` can be:
-- An agent when you type `@reviewer review my PR`
-- A sub-agent when `@planner` spawns it to review after implementation
-
----
-
-### Why isolation matters
-
-Without sub-agents (single context):
-```
-Context window: [feature requirements] [500 lines of code] [test output]
-                [lint errors] [review comments] [doc changes] [...]
-                
-→ Context gets noisy. Agent loses focus. Quality drops.
-```
-
-With sub-agents (isolated contexts):
-```
-Implementer context: [feature requirements] [relevant source files]
-Tester context:      [feature requirements] [implementation diff]
-Reviewer context:    [implementation diff] [test results]
-
-→ Each agent sees only what it needs. Focused. Accurate.
-```
-
-> **Rule of thumb:** If you'd CC someone on the email vs. assign them a
-> separate ticket, that's the difference between sharing context and
-> spawning a sub-agent.
+> **Rule of thumb:** If you'd assign it to a specific *person* on your team —
+> a reviewer, an auditor, a release manager — it's an agent. If you'd assign it
+> to *anyone who happens to be doing task X*, it's a skill.

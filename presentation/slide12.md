@@ -1,91 +1,54 @@
-# Key Takeaways
+# IDE & Surface Support
 
-## Five concepts, five sentences
-
----
-
-### The one-liner for each
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                                                                  │
-│  Instructions   "Always do this"         → your repo's laws      │
-│                                                                  │
-│  Prompt Files   "When I ask, do this"    → saved recipes         │
-│                                                                  │
-│  Skills         "Here's how to do this"  → teachable abilities   │
-│                                                                  │
-│  Agents         "You are this person"    → autonomous personas   │
-│                                                                  │
-│  Sub-Agents     "Delegate this part"     → isolated delegation   │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
-```
+## The same primitive behaves differently per surface
 
 ---
 
-### The three things to remember
+### Support matrix (GitHub's official feature comparison)
 
-**1. They're layers, not alternatives**
+`✓` supported · `✗` not supported · `P` preview
 
-```
-Instructions  ⊂  Prompt Files  ⊂  Skills  ⊂  Agents  ⊂  Sub-Agents
-     ↑                                                        ↑
-  foundation                                             orchestration
-```
-
-You use all five — each at the right level.
+| Feature             | VS Code | Visual Studio | JetBrains | Eclipse | Xcode | GitHub.com | Copilot CLI |
+|---------------------|:-------:|:-------------:|:---------:|:-------:|:-----:|:----------:|:-----------:|
+| Custom instructions |    ✓    |       ✓       |     P     |    P    |   P   |     ✓      |      ✓      |
+| Prompt files        |    ✓    |       ✓       |     P     |    ✗    |   P   |     ✗      |      ✗      |
+| Custom agents       |    ✓    |       ✓       |     P     |    P    |   P   |     ✓      |      ✓      |
+| Subagents           |    ✓    |       ✗       |     P     |    P    |   P   |     ✗      |      ✓      |
+| Agent skills        |    ✓    |       ✓       |     P     |    ✗    |   ✗   |     ✓      |      ✓      |
+| Hooks               |    P    |       ✗       |     ✗     |    ✗    |   ✗   |     ✓      |      ✓      |
+| MCP servers         |    ✓    |       ✓       |     ✓     |    ✓    |   ✓   |     ✓      |      ✓      |
 
 ---
 
-**2. Start simple, add complexity only when needed**
+### What the matrix is telling you
 
 ```
-Week 1:  copilot-instructions.md                ← start here
-Week 2:  + path-specific *.instructions.md
-Week 3:  + .prompt.md files for common tasks
-Month 2: + SKILL.md for repeatable capabilities
-Month 3: + .agent.md for specialist personas
-         + sub-agents for orchestration
+• MCP servers are the ONLY thing supported everywhere — the universal layer.
+• Prompt files are IDE-only — absent on GitHub.com and the CLI.
+  → For anything that must work on GitHub.com or the CLI, use a SKILL.
+• Hooks are GA where automation runs unattended (GitHub.com + CLI),
+  still preview in the editor (VS Code).
+• Custom instructions, custom agents & skills are the broad, portable core.
 ```
 
 ---
 
-**3. The mental model is portable**
+### Designing for portability
 
 ```
-Same concepts, different file paths:
+Want it to work EVERYWHERE (IDE + GitHub.com + CLI + Copilot App)?
+   → Custom instructions  +  Skills  +  Custom agents  +  MCP
 
-  Copilot:      .github/copilot-instructions.md
-  Claude Code:  CLAUDE.md
-  VS Code:      AGENTS.md
+Editor-only conveniences?
+   → Prompt files (VS Code / Visual Studio)
 
-  Copilot:      .github/skills/X/SKILL.md
-  Claude Code:  .claude/skills/X/SKILL.md
-
-  Copilot:      .github/agents/X.agent.md
-  Claude Code:  .claude/agents/X.md
+Unattended / CI-like enforcement?
+   → Hooks (GitHub.com cloud agent + CLI)
 ```
 
-Learn the concepts once → apply them everywhere.
+> **Rule of thumb:** Pick the primitive by *where the work runs*, not just by
+> what it does. A beautiful prompt-file workflow is useless to your cloud agent
+> or CLI — there, it has to be a skill.
 
----
-
-### Go build something
-
-```
- ┌──────────────────────────────────────────────┐
- │                                               │
- │   mkdir -p .github/instructions               │
- │   touch .github/copilot-instructions.md       │
- │                                               │
- │   # That's it. You've started.                │
- │                                               │
- └──────────────────────────────────────────────┘
-```
-
-> **The best AI customization is the one your team actually commits to the repo.**
-
----
-
-*Thank you*
+> **Practice:** GitHub recommends running the **latest stable** IDE, Copilot CLI,
+> and extension versions — preview cells (`P`) graduate fast.

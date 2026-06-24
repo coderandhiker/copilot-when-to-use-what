@@ -1,104 +1,80 @@
-# Handoffs
+# The Spectrum
 
-## Guided workflows between agents
-
----
-
-### What they are
-
-Handoffs let an agent **recommend the next agent** to the user in a structured
-way. Instead of the user needing to know which `@agent` to call next, the
-current agent suggests it.
-
-This is **not** the same as sub-agents. Handoffs keep the user in control —
-they're suggestions, not autonomous delegation.
+## All seven, side by side — straight from GitHub's cheat sheet
 
 ---
 
-### The difference
+### How to trigger · best for (the official framing)
+
+| Feature           | How to trigger                              | Best for                                                        |
+|-------------------|---------------------------------------------|-----------------------------------------------------------------|
+| **Instructions**  | Automatic                                   | Standards/guidelines that apply broadly across a context        |
+| **Prompt files**  | Manual — chat reference or picker           | Focused single tasks you run once with different inputs         |
+| **Custom agents** | Manual — agent dropdown (IDE / GitHub / CLI)| Multi-stage processes needing specialist skills or strict handoffs |
+| **Subagents**     | Automatic, or reference directly            | Complex subtasks that should run in isolation                   |
+| **Agent skills**  | Automatic — Copilot picks when relevant     | Multi-step workflows with bundled assets, loaded as needed      |
+| **Hooks**         | Automatic — at lifecycle events             | Tasks needing guaranteed execution at a specific point          |
+| **MCP servers**   | Automatic, or ask for a tool by name        | Tasks needing external tools or real-time data                  |
+
+---
+
+### Where each one lives
 
 ```
-Sub-Agent:    Agent A spawns Agent B silently
-              User sees only the final result
-              Agent A decides when and what to delegate
-
-Handoff:      Agent A says "I recommend @reviewer for the next step"
-              User decides whether to follow the recommendation
-              User stays in the driver's seat
-```
-
-```mermaid
-graph LR
-    subgraph "Sub-Agent (autonomous)"
-        A1[Planner] -->|spawns| B1[Implementer]
-        B1 -->|result| A1
-    end
-
-    subgraph "Handoff (guided)"
-        A2[Planner] -.->|"suggests @implementer"| U[User]
-        U -->|"@implementer do X"| B2[Implementer]
-    end
-
-    style A1 fill:#1a73e8,color:#fff
-    style B1 fill:#34a853,color:#fff
-    style A2 fill:#1a73e8,color:#fff
-    style B2 fill:#34a853,color:#fff
-    style U fill:#333,color:#fff
+Instructions   .github/copilot-instructions.md · .github/instructions/*.instructions.md
+               · AGENTS.md · personal/org/enterprise UI
+Prompt files   .github/prompts/*.prompt.md
+Custom agents  .github/agents/NAME.md · org & enterprise .github(-private) · user profile
+Subagents      (runtime process — no file)
+Agent skills   .github/skills/<n>/SKILL.md · .claude/… · .agents/… · ~/.copilot/…
+Hooks          .github/hooks/*.json · ~/.copilot/hooks/*.json
+MCP servers    mcp.json · repo MCP settings · agent mcp-servers config
 ```
 
 ---
 
-### Defining handoffs in an agent
+### The passive → autonomous spectrum
 
-```markdown
----
-name: 'planner'
-description: 'Break down feature requests and guide implementation'
-tools:
-  - read_file
-  - semantic_search
-handoffs:
-  - label: Start Implementation
-    agent: implementer
-    prompt: Implement the tasks outlined above.
-    send: false
-  - label: Review Changes
-    agent: reviewer
-    prompt: Review the implementation for bugs and style issues.
-  - label: Security Audit
-    agent: security
-    prompt: Audit the changes for OWASP Top 10 vulnerabilities.
----
-
-# Planner
-
-When you've finished breaking down a feature:
-1. Present the task list to the user
-2. Recommend which agent should handle each task
-3. Suggest starting with @implementer for the first task
 ```
-
-When the planner finishes, VS Code shows clickable handoff buttons
-in the chat UI. If `send: true`, the prompt auto-submits to the next agent.
+  Passive                                                         Autonomous
+  (context)                                                       (action)
+     │                                                                │
+     ▼                                                                ▼
+ Instructions → Prompt files → Skills → Agents → Sub-agents → MCP/Hooks
+     │              │            │         │          │            │
+  always-on     on-demand    model-      persona   isolated    tools &
+  guardrails    recipes      invoked     + tools   delegation  enforcement
+```
 
 ---
 
-### When to use handoffs vs. sub-agents
+### Decision flow — "which one do I need?"
 
 ```
-┌────────────────────────────────┬─────────────────────────────────┐
-│          Handoffs              │          Sub-Agents             │
-├────────────────────────────────┼─────────────────────────────────┤
-│ User stays in control          │ Agent orchestrates autonomously │
-│ Good for learning workflows    │ Good for practiced workflows    │
-│ Each step is visible           │ Only final result is visible    │
-│ User can skip/reorder steps    │ Agent decides the order         │
-│ Lower risk (human in the loop) │ Higher throughput (parallel)    │
-└────────────────────────────────┴─────────────────────────────────┘
+START: I want to customize Copilot
+  │
+  ├─ A rule that should ALWAYS apply (esp. path/glob-scoped)?
+  │     YES → Instructions (.instructions.md / AGENTS.md)
+  │
+  ├─ A repeatable, multi-step capability with assets,
+  │  that Copilot should reach for automatically?
+  │     YES → Skill (SKILL.md)         ← default choice in 2026
+  │
+  ├─ An explicit, IDE-local recipe I trigger by name?
+  │     YES → Prompt file (.prompt.md)
+  │
+  ├─ A named persona with its own tools/model, shared org-wide?
+  │     YES → Custom agent (agents/NAME.md)
+  │
+  ├─ Focused subtask that should run isolated from the main thread?
+  │     YES → Sub-agent (delegated at runtime)
+  │
+  ├─ Need external tools or live data (issues, browser, DB)?
+  │     YES → MCP server
+  │
+  └─ Something that must ALWAYS happen at a lifecycle point?
+        YES → Hook (.github/hooks/*.json)
 ```
 
-**Start with handoffs** to learn how agents interact.
-**Graduate to sub-agents** once the workflow is proven.
-
-> **Rule of thumb:** Handoffs are training wheels for multi-agent workflows.
-> Once your team trusts the flow, switch to sub-agents for speed.
+> **The concepts are layers, not alternatives.** A mature project uses all
+> seven — each at the right level of abstraction.

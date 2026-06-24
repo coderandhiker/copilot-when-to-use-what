@@ -1,209 +1,78 @@
-# Bonus: Hooks
+# The Copilot App Era
 
-## Deterministic automation at agent lifecycle points
-
----
-
-### What they are
-
-Hooks are **shell commands** that execute at key points during an agent session.
-Unlike instructions (which guide the AI), hooks run **your code** with
-guaranteed outcomes — no matter how the agent is prompted.
-
-> **Status:** Preview — VS Code 1.109.3+
+## The desktop home for agent-driven development (GA, June 2026)
 
 ---
 
-### Why hooks matter
+### The orchestration hub moved
 
-```
-Without hooks:
-  "Hey Copilot, please run prettier after editing files"
-  → Sometimes it does. Sometimes it forgets. Non-deterministic.
-
-With hooks:
-  PostToolUse hook → prettier runs EVERY time a file is edited.
-  → Deterministic. Guaranteed. No prompt required.
-```
-
-Instructions *suggest*. Hooks *enforce*.
-
----
-
-### The eight lifecycle events
+For years the answer to "where do agents live?" was *VS Code*. In June 2026 the
+**GitHub Copilot App** went GA — a standalone desktop app (macOS, Windows, Linux)
+built natively on GitHub, purpose-built to **orchestrate many agents at once**.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                    Agent Session Lifecycle                    │
+│                     GitHub Copilot App                        │
 │                                                              │
-│  SessionStart ──→ UserPromptSubmit ──→ PreToolUse ──→ Tool   │
-│       │                                     │         runs   │
-│       │                                     │          │     │
-│       │                               PostToolUse ◄────┘     │
-│       │                                     │                │
-│       │              PreCompact ◄───────────┘                │
-│       │                                                      │
-│       │          SubagentStart ──→ SubagentStop              │
-│       │                                                      │
-│       └─────────────────────────────────────────→ Stop       │
+│  Session ↺ branch+worktree   Session ↺ branch+worktree  …    │
+│  ┌────────────────────────┐  ┌────────────────────────┐      │
+│  │ Canvas: plan / PR /     │  │ Canvas: terminal /      │      │
+│  │ terminal / browser      │  │ browser / diff          │      │
+│  └────────────────────────┘  └────────────────────────┘      │
+│                                                              │
+│  My Work dashboard · Agent merge · Cloud automations         │
+│  Bring your own model · MCP servers · native GitHub context  │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-| Event              | Fires when…                            | Use case                         |
-|--------------------|----------------------------------------|----------------------------------|
-| `SessionStart`     | New agent session begins               | Inject project context           |
-| `UserPromptSubmit` | User sends a prompt                    | Audit requests                   |
-| `PreToolUse`       | Before any tool runs                   | Block dangerous operations       |
-| `PostToolUse`      | After a tool completes                 | Auto-format, lint, log           |
-| `PreCompact`       | Before context is compacted            | Export state before truncation   |
-| `SubagentStart`    | Subagent is spawned                    | Track nested agent usage         |
-| `SubagentStop`     | Subagent completes                     | Aggregate results                |
-| `Stop`             | Agent session ends                     | Generate reports, cleanup        |
+---
+
+### What's new at GA
+
+- **Parallel sessions** — start from an issue, PR, or prompt; each runs on its
+  own **branch + worktree**, so agents never step on each other.
+- **Canvases** — bidirectional surfaces where you and the agent operate on the
+  *same* plan, PR, terminal, or browser. Progress is **visible and steerable**,
+  not buried in chat.
+- **Cloud automations** — schedule recurring agent work in the cloud, so it
+  doesn't depend on your machine being awake.
+- **Bring your own model & tools** — pick the model per session; connect
+  external tools through **MCP servers**.
+- **My Work + Agent merge** — one view of every session, issue, PR, and
+  automation; review and merge agent work without context-switching.
 
 ---
 
-### Where hooks live
+### Your customizations come along for free
+
+Every primitive in this talk **works in the Copilot App** because it's built on
+the same foundation as the cloud agent and CLI:
 
 ```
-Workspace hooks (shared with team):
-  .github/hooks/*.json
-
-Claude-compatible locations:
-  .claude/settings.json
-  .claude/settings.local.json       ← local only, not committed
-
-Personal hooks (your machine only):
-  ~/.claude/settings.json
+✓ Custom instructions   ✓ Skills        ✓ Custom agents
+✓ Sub-agents (sessions) ✓ MCP servers   ✓ Hooks
 ```
 
-Workspace hooks take precedence over user hooks for the same event.
+Write your skills, agents, and instructions once → they apply in the IDE, on
+GitHub.com, in the CLI, **and** in the Copilot App.
 
 ---
 
-### Configuration format
+### Still cross-agent: AGENTS.md & the open standards
 
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "type": "command",
-        "command": "./scripts/validate-tool.sh",
-        "timeout": 15
-      }
-    ],
-    "PostToolUse": [
-      {
-        "type": "command",
-        "command": "npx prettier --write \"$TOOL_INPUT_FILE_PATH\""
-      }
-    ]
-  }
-}
-```
+The portability story is stronger than ever — the key formats are **open
+standards** shared across ecosystems:
 
-Each hook entry needs `type: "command"` plus:
+| Concept        | GitHub Copilot                | Claude Code               |
+|----------------|-------------------------------|---------------------------|
+| Instructions   | `copilot-instructions.md` / `AGENTS.md` | `CLAUDE.md` / `AGENTS.md` |
+| Skills         | `.github/skills/**/SKILL.md`  | `.claude/skills/**/SKILL.md` (same spec) |
+| Agents         | `.github/agents/*.md`         | `.claude/agents/*.md`     |
+| Tools          | MCP servers                   | MCP servers (same protocol) |
 
-| Field     | Required | Description                                |
-|-----------|----------|--------------------------------------------|
-| `command` | Yes      | Default command to run (cross-platform)    |
-| `windows` | No       | Windows-specific override                  |
-| `linux`   | No       | Linux-specific override                    |
-| `osx`     | No       | macOS-specific override                    |
-| `timeout` | No       | Seconds before timeout (default: 30)       |
+> **Learn the concepts once → apply them everywhere.** `SKILL.md`, `AGENTS.md`,
+> and MCP are the same across Copilot and Claude. The surface changed; the mental
+> model didn't.
 
----
-
-### How hooks communicate
-
-Hooks receive JSON on **stdin** and return JSON on **stdout**:
-
-```
-┌─────────┐     stdin (JSON)      ┌─────────────┐     stdout (JSON)     ┌─────────┐
-│ VS Code │ ──────────────────→  │  Your hook   │ ──────────────────→  │ VS Code │
-│         │  tool_name, input,   │   script     │  continue, decision, │         │
-│         │  session context     │              │  messages, context   │         │
-└─────────┘                      └─────────────┘                       └─────────┘
-```
-
-**Exit codes matter:**
-
-| Exit code | Meaning                                   |
-|-----------|-------------------------------------------|
-| `0`       | Success — parse stdout as JSON            |
-| `2`       | Blocking error — stop and show error      |
-| Other     | Warning — show warning, continue          |
-
----
-
-### Real-world scenario: auto-format + auto-lint on every edit
-
-Your team wants **every file the agent touches** to be formatted and linted
-automatically — no prompt needed, no chance of forgetting.
-
-**.github/hooks/code-quality.json**
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "type": "command",
-        "command": "npx prettier --write \"$TOOL_INPUT_FILE_PATH\"",
-        "windows": "npx prettier --write \"%TOOL_INPUT_FILE_PATH%\""
-      },
-      {
-        "type": "command",
-        "command": "npx eslint --fix \"$TOOL_INPUT_FILE_PATH\"",
-        "windows": "npx eslint --fix \"%TOOL_INPUT_FILE_PATH%\"",
-        "timeout": 15
-      }
-    ]
-  }
-}
-```
-
-That's it. Two hooks, one file. Every time the agent creates or edits a file:
-
-1. Prettier formats it
-2. ESLint fixes what it can
-
-```
-Agent edits src/routes/users.ts
-  │
-  ├─→ PostToolUse hook #1: prettier --write  ✅ formatted
-  ├─→ PostToolUse hook #2: eslint --fix      ✅ lint-clean
-  │
-  └─→ Agent continues with clean code
-```
-
-No instructions needed. No "please remember to format." It just happens.
-
----
-
-### Hooks vs. Instructions — complementary, not competing
-
-```
-┌────────────────────────────────┬──────────────────────────────────┐
-│         Instructions           │            Hooks                 │
-├────────────────────────────────┼──────────────────────────────────┤
-│ Non-deterministic (guidance)   │ Deterministic (guaranteed)       │
-│ Influence AI decisions         │ Execute your code                │
-│ "Please run tests"             │ Tests run. Period.               │
-│ Applied to AI context          │ Run as shell commands            │
-│ Can be overridden by prompts   │ Cannot be bypassed by prompts   │
-└────────────────────────────────┴──────────────────────────────────┘
-```
-
-> **Rule of thumb:** Instructions tell the agent what to *think*.
-> Hooks control what *actually happens*.
-
----
-
-### Troubleshooting
-
-- **Diagnostics:** Right-click Chat view → Diagnostics → look for hooks section
-- **Output logs:** Output panel → "GitHub Copilot Chat Hooks" channel
-- **Common fix:** Ensure scripts have execute permissions (`chmod +x`)
-- **Configure via chat:** Type `/hooks` to open the interactive hooks UI
-
-> See [Sources](sources.md) #7 for full VS Code hooks documentation.
+> **Coming next in this series:** a hands-on deck showing the *correct* way to use
+> instructions, skills, agents, MCP, and automations **inside the Copilot App**.
