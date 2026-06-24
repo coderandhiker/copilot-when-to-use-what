@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doing It Right in the GitHub Copilot App</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --border: #30363d;
+    --code-bg: #1c2128;
+    --slide-max: 960px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  /* ── slide container ── */
+  #deck {
+    position: fixed;
+    top: 3px;
+    left: 0;
+    right: 0;
+    bottom: 52px;
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: none;
+    overflow-y: auto;
+    padding: 48px 64px 32px;
+    scroll-behavior: smooth;
+  }
+  .slide.active { display: block; }
+
+  .slide-inner {
+    max-width: var(--slide-max);
+    margin: 0 auto;
+  }
+
+  /* ── typography ── */
+  .slide h1 {
+    font-size: 2rem;
+    margin-bottom: 0.15em;
+    color: var(--accent);
+    border-bottom: none;
+  }
+  .slide h2 {
+    font-size: 1.25rem;
+    font-weight: 400;
+    color: var(--muted);
+    margin-bottom: 1.2em;
+  }
+  .slide h3 {
+    font-size: 1.15rem;
+    margin-top: 1.6em;
+    margin-bottom: 0.5em;
+    color: var(--text);
+  }
+  .slide hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 1.5em 0;
+  }
+  .slide p { line-height: 1.65; margin-bottom: 0.7em; }
+  .slide ul, .slide ol { padding-left: 1.4em; margin-bottom: 0.7em; }
+  .slide li { margin-bottom: 0.3em; line-height: 1.55; }
+  .slide strong { color: #fff; }
+  .slide a { color: var(--accent); text-decoration: none; }
+  .slide a:hover { text-decoration: underline; }
+  .slide blockquote {
+    border-left: 3px solid var(--accent);
+    padding: 0.4em 1em;
+    margin: 0.8em 0;
+    color: var(--muted);
+    background: var(--code-bg);
+    border-radius: 4px;
+  }
+
+  /* ── code ── */
+  .slide pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1em;
+    overflow-x: auto;
+    margin: 0.7em 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+  .slide code {
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.88em;
+  }
+  .slide :not(pre) > code {
+    background: var(--code-bg);
+    padding: 0.15em 0.4em;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+  }
+
+  /* ── tables ── */
+  .slide table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.7em 0;
+    font-size: 0.88rem;
+  }
+  .slide th, .slide td {
+    border: 1px solid var(--border);
+    padding: 0.45em 0.7em;
+    text-align: left;
+  }
+  .slide th { background: var(--code-bg); color: var(--accent); font-weight: 600; }
+  .slide td { vertical-align: top; }
+
+  /* ── mermaid ── */
+  .mermaid { margin: 1em 0; text-align: center; }
+  .mermaid svg { max-width: 100%; }
+  .mermaid foreignObject { overflow: visible !important; }
+  .mermaid foreignObject div {
+    white-space: break-spaces !important;
+    text-overflow: unset !important;
+    overflow: visible !important;
+  }
+
+  /* ── nav bar ── */
+  #nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 52px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 100;
+    padding: 0 24px;
+  }
+  #nav button {
+    background: var(--code-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 18px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  #nav button:hover { background: var(--border); }
+  #nav button:disabled { opacity: 0.3; cursor: default; }
+  #counter {
+    color: var(--muted);
+    font-size: 0.85rem;
+    min-width: 80px;
+    text-align: center;
+    user-select: none;
+  }
+
+  /* ── slide picker ── */
+  #picker {
+    position: fixed;
+    bottom: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-height: 50vh;
+    overflow-y: auto;
+    width: 360px;
+    display: none;
+    z-index: 200;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  #picker.open { display: block; }
+  #picker .pick-item {
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.1s;
+  }
+  #picker .pick-item:hover, #picker .pick-item.active {
+    background: var(--border);
+    color: var(--accent);
+  }
+  #picker .pick-item:last-child { border-bottom: none; }
+
+  /* ── progress bar ── */
+  #progress {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    z-index: 100;
+  }
+  #progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.3s ease;
+    width: 0;
+  }
+
+  /* scrollbar */
+  .slide::-webkit-scrollbar { width: 6px; }
+  .slide::-webkit-scrollbar-track { background: transparent; }
+  .slide::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div id="progress"><div id="progress-fill"></div></div>
+<div id="deck"></div>
+<div id="picker"></div>
+<nav id="nav">
+  <button id="btn-prev" title="← Previous">&larr; Prev</button>
+  <button id="btn-list" title="Slide list">&#9776;</button>
+  <span id="counter"></span>
+  <button id="btn-next" title="Next →">Next &rarr;</button>
+</nav>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// SLIDE CONTENT — replace this section for each presentation
+// ══════════════════════════════════════════════════════════
+const slides = [];
+
+slides.push(`# Doing It Right in the GitHub Copilot App
+
+## The authoritative, hands-on guide to customizing Copilot in the agent-native desktop app
+
+---
+
+\`\`\`
+  ┌──────────────────────────────────────────────────────────────┐
+  │                                                              │
+  │   GitHub Copilot app  ·  GA June 17, 2026                    │
+  │                                                              │
+  │   idea ──▶ session ──▶ canvas ──▶ pull request ──▶ merge     │
+  │                                                              │
+  │   AGENTS.md · skills · custom agents · sub-agents            │
+  │   MCP servers · hooks · cloud automations                   │
+  │                                                              │
+  └──────────────────────────────────────────────────────────────┘
+\`\`\`
+
+---
+
+**A companion to "When to Use What"** · June 2026
+
+> The other deck answers *which knob to turn*. This deck answers *how to turn it
+> correctly inside the **GitHub Copilot app*** — the agent-native desktop
+> experience that went generally available on **June 17, 2026**.
+>
+> Every claim here is grounded in the public **[github/app](https://github.com/github/app)**
+> repo (README + changelog) and the official GitHub Copilot docs. See
+> [Sources](sources.md).
+`);
+slides.push(`# What the Copilot App Is
+
+## An agent-native desktop control center — *not* another editor
+
+---
+
+### The one-sentence definition
+
+> The GitHub Copilot app is an **agent-native desktop experience for managing
+> software work from idea to pull request** — a single control center for
+> finding work to pick up, starting and steering agents, reviewing progress,
+> and landing changes across repositories.
+
+It is **built on GitHub Copilot CLI** and integrates natively with GitHub, so
+your repositories, branches, issues, pull requests, and CI pipelines work out
+of the box — no extra setup.
+
+---
+
+### Why "agent-native" changes how you customize
+
+\`\`\`
+Traditional IDE + assistant          The Copilot App
+─────────────────────────────        ─────────────────────────────
+You write code, AI assists           Agents do the work, you direct it
+One conversation at a time           Many parallel sessions, each on a branch
+Chat scrolls away                    Canvases: inspectable, editable surfaces
+You babysit every step               Plan / Interactive / Autopilot autonomy
+Context switching everywhere         Issues → sessions → PRs → merge, in one app
+\`\`\`
+
+Because the app is built for **parallel, agent-driven development**, your
+customizations (instructions, skills, agents, MCP, hooks) are no longer
+"nice-to-haves." They are how you scale *yourself* across many agents at once.
+
+---
+
+### Availability & platforms (grounded)
+
+| Fact | Detail |
+|------|--------|
+| **GA date** | June 17, 2026 |
+| **Plans** | All paid Copilot plans (Pro, Pro+, Business, Enterprise, Max) |
+| **Business / Enterprise** | Admin must enable the **Copilot CLI policy** |
+| **Operating systems** | macOS, Linux, Windows |
+| **Prerequisites** | Git + an active paid Copilot subscription |
+
+> **Rule of thumb:** If you think of the app as "VS Code with a chat box," you
+> will use it wrong. Think **mission control for a fleet of agents**.
+`);
+slides.push(`# The Core Mental Model
+
+## Five primitives you steer in the app
+
+---
+
+\`\`\`mermaid
+graph TB
+    MW["🗂️ My Work<br/>Triage issues & PRs.<br/>Decide what to pick up next."]
+    SESS["🌿 Sessions<br/>Isolated agent workspaces.<br/>Worktree · local · cloud."]
+    CV["🎨 Canvases<br/>Shared, inspectable surfaces.<br/>Plans, diffs, boards, browser."]
+    AUTO["⏰ Automations<br/>Recurring agent tasks.<br/>On a schedule or on demand."]
+    AM["✅ Agent Merge<br/>Carry the PR through review,<br/>checks & merge conditions."]
+
+    MW --> SESS --> CV --> AM
+    AUTO -.-> SESS
+
+    style MW fill:#dbeafe,stroke:#3b82f6
+    style SESS fill:#d1fae5,stroke:#10b981
+    style CV fill:#e0e7ff,stroke:#6366f1
+    style AUTO fill:#fef3c7,stroke:#f59e0b
+    style AM fill:#fce7f3,stroke:#ec4899
+\`\`\`
+
+---
+
+### Sessions — the unit of work
+
+Each session runs in **its own isolated workspace** so you can run many in
+parallel without branches or files colliding. When you start one, you choose
+where it runs:
+
+| Location | What it means | Use when |
+|----------|---------------|----------|
+| **New worktree** | A dedicated git worktree + branch on your machine | The default — parallel work, no collisions |
+| **Local repository** | Runs directly in your existing checkout | You want changes in your working copy |
+| **Cloud sandbox** *(public preview)* | A fully isolated GitHub-hosted environment | Keep work going even when your computer is off |
+
+And you pick **how much autonomy** the agent gets:
+
+- **Interactive** — you and the agent work together; it waits for your input.
+- **Plan** — the agent drafts a plan; you approve before it executes.
+- **Autopilot** — fully autonomous: writes code, runs tests, iterates.
+
+> You can change the mode, model, and reasoning effort **at any time** during a
+> session.
+
+---
+
+### Canvases, My Work, Automations, Agent Merge
+
+- **Canvases** turn agent work into a **shared surface** you can see and edit —
+  plans, terminals, browser previews, diffs, kanban boards — instead of burying
+  it in a chat thread. They are *bidirectional*: the agent updates them while it
+  works, and you edit on the same surface.
+- **My Work** brings sessions, issues, pull requests, and repository context
+  together so you can decide what needs attention next.
+- **Automations** turn repeatable prompts into scheduled or background tasks.
+- **Agent Merge** helps carry a PR through review, checks, and merge conditions
+  — it is **opt-in per pull request**.
+
+> **Rule of thumb:** Chat is for *intent*. Canvases are for *work*. Sessions are
+> for *isolation*. My Work is for *deciding*. Automations are for *repetition*.
+`);
+slides.push(`# Set Up Your Repo First
+
+## \`AGENTS.md\` + custom instructions are the foundation the app respects
+
+---
+
+### Do this before anything else
+
+Skills, agents, and MCP all sit *on top of* a well-instructed repo. The app
+reads the same custom-instruction files the rest of the Copilot platform does —
+so a repo that is set up correctly works everywhere, including here.
+
+\`\`\`
+your-repo/
+├── AGENTS.md                              ← agent-facing project guide
+├── .github/
+│   ├── copilot-instructions.md            ← repo-wide, always-on
+│   └── instructions/
+│       ├── tests.instructions.md          ← path-scoped (applyTo globs)
+│       └── api.instructions.md
+└── ...
+\`\`\`
+
+| File | Scope | Loaded |
+|------|-------|--------|
+| \`.github/copilot-instructions.md\` | Whole repo | Always, every session |
+| \`.github/instructions/*.instructions.md\` | Path-specific (via \`applyTo\`) | When matching files are touched |
+| \`AGENTS.md\` | Whole repo, agent-facing | Always (the cross-tool standard) |
+
+---
+
+### \`AGENTS.md\` — the agent-facing constitution
+
+\`AGENTS.md\` is the open, tool-agnostic file for telling *any* coding agent how
+your project works. Keep it concrete and operational:
+
+\`\`\`markdown
+# AGENTS.md
+
+## Project
+Next.js 15 app router + TypeScript. pnpm only — never npm or yarn.
+
+## Build & test (run these, in order)
+- pnpm install
+- pnpm lint && pnpm typecheck
+- pnpm test   # Vitest; all tests must pass before a PR
+
+## Conventions
+- Validate all external input with Zod.
+- Co-locate tests as *.test.ts next to the source file.
+- Never edit files under src/generated/.
+
+## Pull requests
+- Conventional Commit titles. Link the issue with "Closes #<n>".
+\`\`\`
+
+> **Why it matters in the app:** in Autopilot mode the agent acts on this file
+> *without you in the loop*. Vague instructions → vague autonomous work.
+
+---
+
+### Setting instructions inside the app
+
+The app gives you two UI levels in addition to the in-repo files:
+
+- **Global instructions** — app **Settings → General**. Apply across every
+  session you run, regardless of repo. Use for personal style ("explain your
+  plan before editing," "prefer small PRs").
+- **Repository instructions** — app **Settings → Projects**, under the
+  repository name. Apply to every session for that repo.
+
+\`\`\`
+Precedence (broad → specific):
+  Global (Settings)  →  AGENTS.md / repo instructions  →  path .instructions.md
+\`\`\`
+
+> **Rule of thumb:** Commit project rules to **\`AGENTS.md\` / \`.github\`** so the
+> whole team and every agent inherit them. Reserve the app's **global**
+> instructions for *your* personal preferences only.
+`);
+slides.push(`# Skills in the App
+
+## The default tool for repeatable, multi-step work
+
+---
+
+### What a skill is (and why it's the right default)
+
+A skill is a **folder of instructions, scripts, and resources** that Copilot
+**loads automatically when it's relevant** to your prompt. Skills follow the
+[Agent Skills open standard](https://github.com/agentskills/agentskills) — the
+same \`SKILL.md\` format used across the ecosystem.
+
+> **Status:** GA. Skills work with Copilot cloud agent, Copilot code review,
+> Copilot CLI, the **Copilot app**, and agent mode in VS Code & JetBrains.
+
+\`\`\`
+.github/skills/
+└── release-notes/
+    ├── SKILL.md          ← required entry point (name + description)
+    ├── template.md       ← bundled asset
+    └── collect.sh        ← supporting script
+\`\`\`
+
+\`\`\`markdown
+---
+name: 'release-notes'
+description: >
+  Draft release notes for a milestone from merged PRs.
+  Use when the user asks to prepare a release or changelog entry.
+---
+# Release Notes
+## Steps
+1. List merged PRs since the last tag.
+2. Group by Conventional Commit type.
+3. Fill template.md and open it as a canvas for review.
+\`\`\`
+
+---
+
+### How the app discovers and loads skills
+
+This is the part people get wrong — **you usually don't install anything**:
+
+- **Auto-inherited:** any skill configured for your **repository** or **Copilot
+  CLI** is automatically available in the app. No re-registration.
+- **Auto-selected:** Copilot loads a skill **when its \`description\` matches your
+  task** — so the description is the single most important line you write.
+- **Manage in-app:** app **Settings → Skills** to view, enable, or add skills.
+- **Invoke explicitly:** type \`/skill-name\` in the prompt box (skills also show
+  up in the slash-command picker, even before a session starts).
+- **Reload mid-session:** \`/skills reload\` picks up newly added skills without
+  restarting (the transcript shows the updated count).
+
+| Location | Scope |
+|----------|-------|
+| \`.github/skills/<name>/SKILL.md\` (also \`.claude/skills\`, \`.agents/skills\`) | Project — committed, shared with the team |
+| \`~/.copilot/skills/<name>/SKILL.md\` (or \`~/.agents/skills\`) | Personal — follows you across repos |
+
+---
+
+### Doing it right
+
+\`\`\`
+✅ Description names the trigger:  "Use when drafting release notes from PRs"
+❌ Description too vague:          "Helps with releases"
+
+✅ One skill = one repeatable job (deploy preview, debug CI failure)
+❌ One mega-skill that "does all the DevOps"
+
+✅ Bundle the template + script the steps reference
+❌ Prose-only steps that assume tools the agent can't find
+\`\`\`
+
+> **Rule of thumb:** If you'd write a runbook for it, make it a **skill**. The
+> \`description\` is what gets it picked — write it like a trigger, not a title.
+`);
+slides.push(`# Custom Agents & Sub-Agents
+
+## Personas you select, and isolated workers they spawn
+
+---
+
+### Custom agents — specialist personas
+
+A custom agent is a **specialist version of Copilot** with its own
+instructions, tool restrictions, and context. In the app you invoke one by
+typing **\`/agent\`** in a session and choosing it.
+
+\`\`\`
+.github/agents/
+├── reviewer.md
+├── migration-bot.md
+└── docs-writer.md
+\`\`\`
+
+\`\`\`markdown
+---
+name: 'reviewer'
+description: 'Read-only senior reviewer — finds bugs, never edits code'
+tools: ['read', 'grep', 'view']
+---
+# Reviewer
+You perform a thorough, read-only review. Report findings with severity.
+Never modify files. Always run the test suite before concluding "no issues."
+\`\`\`
+
+Custom agents can live at several levels (most specific wins):
+
+| Level | Location |
+|-------|----------|
+| Repository | \`.github/agents/AGENT-NAME.md\` |
+| Organization | \`/agents/AGENT-NAME.md\` in the org \`.github\` / \`.github-private\` repo |
+| Enterprise | \`/agents/AGENT-NAME.md\` in a designated \`.github-private\` repo |
+| Personal | Your user profile |
+
+---
+
+### Sub-agents — delegation with isolation
+
+A **sub-agent** is a separate agent the main agent spawns to handle delegated
+work in an **isolated context**. Key facts to get right:
+
+- It is **not a new file format** — it is a *runtime process*, not something you
+  configure on disk.
+- It runs in its **own context window**, so a noisy subtask (research, running
+  the full test suite) never pollutes the main thread.
+- It is triggered **automatically**, or you can reference one directly in your
+  prompt.
+
+\`\`\`mermaid
+graph TD
+    U[You] -->|/agent planner| P[Planner]
+    P -->|spawns, isolated| R[Research sub-agent]
+    P -->|spawns, isolated| T[Test-runner sub-agent]
+    R -->|summary only| P
+    T -->|pass/fail only| P
+    P -->|integrated result| U
+    style U fill:#333,color:#fff
+    style P fill:#1a73e8,color:#fff
+    style R fill:#34a853,color:#fff
+    style T fill:#34a853,color:#fff
+\`\`\`
+
+---
+
+### The app's parallelism is the real superpower
+
+Two different axes — don't confuse them:
+
+\`\`\`
+Sub-agents   = one session delegates internally (isolated context windows)
+Sessions     = YOU run many agents at once, each on its own branch/worktree
+\`\`\`
+
+The app is built for the second. Spin up parallel sessions for independent
+tasks and let each own its branch. Built-in helpers reinforce this:
+
+- **Rubber duck agent** — a built-in critic on a *different* model that reviews
+  your plan/implementation/tests. Copilot can consult it automatically, or run
+  \`/rubber-duck\` to ask for a critique.
+
+> **Rule of thumb:** Reach for a **custom agent** when you'd assign the job to a
+> specific role. Let the model reach for a **sub-agent** when a subtask deserves
+> its own clean context. Open a **new session** when two tasks are independent.
+`);
+slides.push(`# MCP Servers & Your Own Model
+
+## Bring the tools — and the model — each session needs
+
+---
+
+### MCP servers — external tools & data
+
+MCP (Model Context Protocol) servers connect the agent to **external systems,
+APIs, and databases** — issue trackers, browsers, design tools, your internal
+services. In the app:
+
+- **Auto-inherited:** any MCP server configured for your **repository** or
+  **Copilot CLI** is automatically available in the app.
+- **Add in-app:** app **Settings → MCP servers**. There's a **catalog of
+  popular servers** (e.g. GitHub, Playwright, Azure DevOps, Sketch), or add a
+  **custom server**.
+- **Grouped by origin:** servers are organized into *On this device*,
+  *Plugins*, and *Built-in* so you can see where each one comes from.
+
+\`\`\`
+Where MCP config can live
+─────────────────────────
+mcp.json                         (per-tool path)
+repository MCP settings on GitHub (cloud agent + code review)
+mcp-servers: in a custom agent's config   ← scope tools to one persona
+\`\`\`
+
+> The session's context-window breakdown in the app counts **MCP tools**
+> explicitly — every connected server's tools consume budget.
+
+---
+
+### Doing MCP right
+
+\`\`\`
+✅ Enable only the servers a task needs        ❌ Connect everything "just in case"
+✅ Scope sensitive tools to one custom agent    ❌ Give every session DB write tools
+✅ Prefer hosted/remote presets when offered    ❌ Force a local npx server you must babysit
+✅ Ask for a tool by name when you want it       ❌ Assume the agent guesses the right one
+\`\`\`
+
+Too many tools is not free: it spends context budget and gives an autonomous
+agent more ways to do the wrong thing. Treat tool access like least-privilege.
+
+---
+
+### Bring Your Own Key (BYOK) — your model, per session
+
+The app supports **model providers** — connect your own API keys from OpenAI,
+Anthropic, Azure, and others in **Settings → Model providers**.
+
+\`\`\`mermaid
+graph LR
+    BYOK["🔑 Your provider key<br/>(OpenAI / Anthropic / Azure / …)"] --> PICK["Model picker<br/>per session"]
+    BUILTIN["Built-in Copilot models<br/>+ Auto"] --> PICK
+    PICK --> SESS["This session runs on<br/>your chosen model<br/>+ reasoning effort"]
+    style BYOK fill:#fef3c7,stroke:#f59e0b
+    style BUILTIN fill:#dbeafe,stroke:#3b82f6
+    style PICK fill:#e0e7ff,stroke:#6366f1
+    style SESS fill:#d1fae5,stroke:#10b981
+\`\`\`
+
+- Your BYOK models appear **alongside** the built-in ones in the picker.
+- **\`Auto\`** selects a fit-for-task model (and is billed at a discount).
+- Set **model + reasoning effort per session**, and change them mid-flight.
+
+> **Rule of thumb:** Match the model to the task — a light model for mechanical
+> edits, a high-reasoning model for design and gnarly debugging. MCP gives the
+> agent *reach*; BYOK gives you *control over the brain*.
+`);
+slides.push(`# Hooks & Guardrails
+
+## Deterministic enforcement that prompts can't bypass
+
+---
+
+### What hooks are
+
+Hooks are **custom shell commands that run at specific points in an agent's
+workflow** — session start/end, prompt submitted, before/after a tool runs.
+Unlike instructions (which *guide* the model), hooks run **your code** with
+guaranteed execution.
+
+> **Where they apply:** hooks work with **Copilot cloud agent** and **Copilot
+> CLI** — and because the **Copilot app is built on Copilot CLI**, they govern
+> your app sessions too.
+
+\`\`\`
+Instructions  →  influence what the agent THINKS   (non-deterministic)
+Hooks         →  control what ACTUALLY happens      (deterministic)
+\`\`\`
+
+\`\`\`
+Repository hooks (shared with the team):
+  .github/hooks/*.json
+
+Personal hooks (your machine, all CLI/app sessions):
+  ~/.copilot/hooks/*.json
+\`\`\`
+
+---
+
+### The lifecycle events (use the correct names)
+
+| Event | Fires when… | Use it to… |
+|-------|-------------|------------|
+| \`sessionStart\` | A session begins or resumes | Init env, validate state, audit |
+| \`userPromptSubmitted\` | You submit a prompt | Log/triage requests |
+| \`preToolUse\` | **Before** any tool runs | **Approve or deny** — block dangerous commands |
+| \`postToolUse\` | After a tool completes | Auto-format, lint, collect metrics |
+| \`agentStop\` | The main agent finishes responding | Report, notify |
+| \`subagentStop\` | A sub-agent finishes | Aggregate nested results |
+| \`sessionEnd\` | The session completes/terminates | Clean up, archive logs |
+| \`errorOccurred\` | An error happens | Alert, capture diagnostics |
+
+> \`preToolUse\` is the powerful one: it can **deny** a tool call — the basis for
+> secret-scanning and "never touch production" guardrails.
+
+---
+
+### The correct config format
+
+\`\`\`json
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": ".github/hooks/guard.sh",
+        "powershell": ".github/hooks/guard.ps1",
+        "timeoutSec": 15
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": ".github/hooks/format.sh"
+      }
+    ]
+  }
+}
+\`\`\`
+
+| Key | Required | Notes |
+|-----|----------|-------|
+| \`version\` | Yes | Must be \`1\` |
+| \`type\` | Yes | Always \`"command"\` |
+| \`bash\` | Yes on Unix | Script to run |
+| \`powershell\` | Yes on Windows | Cross-platform parity |
+| \`cwd\`, \`env\`, \`timeoutSec\` | No | Working dir, extra env, timeout (default 30s) |
+
+> **Rule of thumb:** If "please remember to…" would ever be skipped by an
+> autonomous agent, it should be a **hook**, not an instruction. In Autopilot,
+> hooks are your seatbelt.
+`);
+slides.push(`# Cloud Automations
+
+## Schedule recurring agent work — correctly
+
+---
+
+### What automations are
+
+Automations let you **save a recurring agent task and run it on a schedule or on
+demand**. Triage new issues every morning, sweep stale PRs nightly, draft a
+weekly changelog — without you kicking it off each time.
+
+Create and manage them from:
+
+- The **Automations** tab in the Copilot app, **or**
+- The **Agents → Automations** pane on a repository on GitHub.
+
+\`\`\`
+Two flavors
+───────────
+Local automation   →  runs from your local environment (machine must be on)
+Cloud automation   →  runs in a GitHub-hosted environment (runs even when your
+                      computer is off)   ← the "set it and forget it" option
+\`\`\`
+
+---
+
+### Triggers & the cloud checklist
+
+When you create an automation you pick one or more **triggers**:
+
+| Trigger | Behavior |
+|---------|----------|
+| **Manual** | Run on demand via the ▶ button on its card |
+| **On a schedule** | Recurring — hourly, daily, or weekly |
+| **When an issue is created** | Runs on each new issue (optional search-query filter) |
+
+For **cloud** automations, prerequisites must be met:
+
+- Copilot **cloud agent** must be enabled for the repo (Business/Enterprise: an
+  admin enables the cloud agent policy).
+- The org must allow cloud agent + automations in the repo (default on).
+- To react to events from users without write access, disable *"Only allow
+  automations to be triggered by users with write access."*
+
+---
+
+### Doing automations right
+
+The critical control is the **Tools** dropdown (cloud automations): it sets
+exactly what Copilot may do when the task runs — push changes, update labels,
+open a PR. **Grant only what the task needs.**
+
+\`\`\`mermaid
+graph LR
+    T["Trigger<br/>schedule / issue / manual"] --> R["Cloud run<br/>(isolated env)"]
+    R --> TOOLS["Scoped tools only<br/>e.g. label + comment"]
+    TOOLS --> OUT["Outcome<br/>triaged issue / draft PR"]
+    style T fill:#fef3c7,stroke:#f59e0b
+    style R fill:#d1fae5,stroke:#10b981
+    style TOOLS fill:#fce7f3,stroke:#ec4899
+    style OUT fill:#dbeafe,stroke:#3b82f6
+\`\`\`
+
+\`\`\`
+✅ Narrow prompt, one job      ❌ "Maintain the whole repo every hour"
+✅ Least-privilege tools       ❌ Grant "create PR + push" to a triage bot
+✅ Start manual, then schedule ❌ Schedule hourly before you've seen one run
+✅ Pick a fit-for-task model   ❌ Max reasoning on a label-sorting task
+\`\`\`
+
+> **Rule of thumb:** An automation is an **agent you won't be watching**. Scope
+> its prompt and its tools as if it will run unattended — because it will.
+`);
+slides.push(`# A Correct End-to-End Run
+
+## Issue → session → canvas review → PR → checks → merge
+
+---
+
+### The whole loop, in one app
+
+\`\`\`mermaid
+graph TD
+    A["1 · My Work<br/>Pick up issue #482"] --> B["2 · Start session<br/>new worktree + branch"]
+    B --> C["3 · Plan mode<br/>agent drafts plan, you approve"]
+    C --> D["4 · Autopilot<br/>code + tests, hooks enforce format/lint"]
+    D --> E["5 · Canvas review<br/>inspect diff & plan, steer directly"]
+    E --> F["6 · Create PR<br/>'Closes #482', CI runs"]
+    F --> G["7 · Agent Merge<br/>review threads, checks, merge conditions"]
+    G --> H["8 · Merged ✅"]
+    style A fill:#dbeafe,stroke:#3b82f6
+    style E fill:#e0e7ff,stroke:#6366f1
+    style G fill:#fce7f3,stroke:#ec4899
+    style H fill:#d1fae5,stroke:#10b981
+\`\`\`
+
+---
+
+### Step by step (what "right" looks like)
+
+1. **My Work** — find issue #482 ("rate-limit the upload endpoint") and start a
+   session from it. Context comes along for free.
+2. **New worktree** — let the session take its own branch so other work isn't
+   disturbed. Reference the issue with \`#482\`, add files with \`@\`.
+3. **Plan mode first** — validate scope and approach cheaply before any code.
+   Approve the plan, or correct it.
+4. **Switch to Autopilot** — now that scope is clear, let it implement and run
+   tests. Your \`postToolUse\` hook formats/lints every edit; \`preToolUse\` blocks
+   anything dangerous. \`AGENTS.md\` tells it \`pnpm test\` must pass.
+5. **Review on a canvas** — open the diff/plan as a canvas, inspect it, and edit
+   or redirect *on that surface* — not by re-prompting blindly.
+6. **Open the PR** from the app — Conventional Commit title, \`Closes #482\`.
+   Watch CI checks inline.
+7. **Agent Merge (opt-in)** — let it shepherd the PR: respond to review threads,
+   wait for **required checks and branch protection**, and merge only when the
+   repo's merge conditions are satisfied. (It won't mark a PR ready while
+   GitHub's merge requirements are unmet.)
+
+---
+
+### What carried the quality
+
+\`\`\`
+AGENTS.md      → the agent knew how to build, test, and shape the PR
+Skills         → repeatable steps (e.g. release-notes) ran the same way
+Hooks          → format/lint/secret-scan happened every time, unprompted
+Custom agent   → a read-only reviewer persona checked the diff
+Agent Merge    → no merge until checks + branch protection passed
+\`\`\`
+
+> **Rule of thumb:** Autonomy is only safe when the **guardrails are wired
+> first**. Set up instructions, skills, and hooks *before* you hand a session
+> the keys in Autopilot.
+`);
+slides.push(`# Anti-Patterns
+
+## Common mistakes — and the correct alternative
+
+---
+
+### Setup & customization
+
+| ❌ Anti-pattern | ✅ Do this instead |
+|----------------|-------------------|
+| Treating the app like an IDE you babysit | Direct *parallel sessions*; let agents do the work |
+| No \`AGENTS.md\`, then surprised by Autopilot drift | Write \`AGENTS.md\` with build/test/PR rules **first** |
+| Putting team rules in **global** (Settings) instructions | Commit them to \`AGENTS.md\` / \`.github\` so everyone inherits them |
+| One giant "do everything" skill | One skill per repeatable job; a sharp \`description\` |
+| Vague skill descriptions ("helps with X") | Write the description as a **trigger** — that's what selects it |
+
+---
+
+### Agents, tools & autonomy
+
+| ❌ Anti-pattern | ✅ Do this instead |
+|----------------|-------------------|
+| Confusing sub-agents with parallel sessions | Sub-agents = isolated context *within* a session; sessions = independent work on separate branches |
+| Looking for an \`.agent.md\` "sub-agent file" | Sub-agents are a **runtime process**, not a file you author |
+| Connecting every MCP server "just in case" | Least-privilege: enable only what the task needs; scope sensitive tools to one agent |
+| Max-reasoning model for mechanical edits | Match model + reasoning effort to task; use \`Auto\` when unsure |
+| "Please remember to run the formatter" | Make it a **\`postToolUse\` hook** — deterministic, unskippable |
+| Hand-waving safety in Autopilot | \`preToolUse\` hook to **deny** dangerous tools before they run |
+
+---
+
+### Automations, review & merge
+
+| ❌ Anti-pattern | ✅ Do this instead |
+|----------------|-------------------|
+| Scheduling an automation hourly before seeing it run once | **Manual** trigger first; watch a run; *then* schedule |
+| Granting a triage bot push + PR tools | Scope the **Tools** dropdown to label/comment only |
+| Local automation for "runs even when I'm offline" | Use a **cloud** automation (machine-independent) |
+| Re-prompting blindly to fix a diff | Inspect and **steer on the canvas**; let the agent continue from your edits |
+| Merging on green checkmarks alone | Use **Agent Merge** so required checks + branch protection gate the merge |
+| Turning on Agent Merge as a sticky default | It's **opt-in per PR** — decide each time |
+
+> **Rule of thumb:** Every shortcut above trades a few seconds now for an
+> unsupervised agent's mistake later. The app rewards **deliberate setup**.
+`);
+slides.push(`# Key Takeaways
+
+## How to do it right in the GitHub Copilot app
+
+---
+
+### The customization stack, app-aware
+
+\`\`\`mermaid
+graph TB
+    I["📜 AGENTS.md + instructions<br/>the always-on foundation"]
+    S["🧰 Skills<br/>repeatable, auto-loaded jobs"]
+    A["🤖 Custom agents + sub-agents<br/>personas + isolated delegation"]
+    M["🔌 MCP + BYOK<br/>reach + the right brain"]
+    H["🪝 Hooks<br/>deterministic guardrails"]
+    AU["⏰ Automations<br/>unattended recurring work"]
+    AM["✅ Agent Merge<br/>checks-gated landing"]
+
+    I --> S --> A --> M --> H --> AU --> AM
+
+    style I fill:#dbeafe,stroke:#3b82f6
+    style S fill:#d1fae5,stroke:#10b981
+    style A fill:#fce7f3,stroke:#ec4899
+    style M fill:#e0e7ff,stroke:#6366f1
+    style H fill:#fde68a,stroke:#f59e0b
+    style AU fill:#fef3c7,stroke:#f59e0b
+    style AM fill:#cffafe,stroke:#06b6d4
+\`\`\`
+
+---
+
+### The ten rules of thumb
+
+1. The app is **mission control for a fleet of agents**, not an editor.
+2. **Sessions** are isolated workspaces — run them in **parallel**, each on its
+   own worktree/branch (or in the cloud).
+3. **Plan → Interactive → Autopilot**: dial autonomy to the *stage* of work.
+4. Set up **\`AGENTS.md\` first**; reserve the app's **global** instructions for
+   personal preferences.
+5. Make repeatable work a **skill** — and write its \`description\` as a *trigger*.
+6. **Custom agents** are personas you \`/agent\`-select; **sub-agents** are
+   runtime, isolated workers — not files.
+7. **MCP** and **BYOK** are per-session: least-privilege tools, fit-for-task
+   model.
+8. **Hooks** enforce what instructions can only suggest — wire them before
+   Autopilot.
+9. **Automations** run unattended: narrow prompt, scoped **Tools**, cloud for
+   offline.
+10. **Canvases** to steer, **Agent Merge** to land behind required checks.
+
+---
+
+### Where this fits
+
+> The **"When to Use What"** deck teaches the *concepts*. This deck is the
+> *hands-on, opinionated, correct* way to apply them inside the **GitHub Copilot
+> app** — generally available **June 17, 2026**.
+
+Everything here is grounded in the public **[github/app](https://github.com/github/app)**
+repo and the official GitHub Copilot documentation. Full list on the next slide.
+
+> **Final rule of thumb:** Customize the repo once, and *every* agent — local,
+> cloud, app, CLI — inherits it. Set the guardrails, then let the fleet run.
+`);
+slides.push(`# Sources & Further Reading
+
+## Everything in this deck, grounded and linked
+
+---
+
+### The GitHub Copilot app — primary source (github/app)
+
+| # | Topic | Link |
+|---|-------|------|
+| 1 | github/app repo — README (what the app is, install, sessions, canvases, My Work, automations, agent merge) | [github.com/github/app](https://github.com/github/app) |
+| 2 | github/app — \`changelog.md\` (release notes: worktrees, cloud sessions, model providers, MCP groups, agent merge, automations) | [github.com/github/app/blob/main/changelog.md](https://github.com/github/app/blob/main/changelog.md) |
+| 3 | "GitHub Copilot app generally available" — Changelog (GA **June 17, 2026**) | [github.blog/changelog/2026-06-17-github-copilot-app-generally-available](https://github.blog/changelog/2026-06-17-github-copilot-app-generally-available/) |
+
+---
+
+### GitHub Copilot app — official docs
+
+| # | Topic | Link |
+|---|-------|------|
+| 4 | About the GitHub Copilot app | [docs.github.com/en/copilot/concepts/agents/github-copilot-app](https://docs.github.com/en/copilot/concepts/agents/github-copilot-app) |
+| 5 | Customizing the GitHub Copilot app (instructions, skills, MCP, custom agents, plugins) | [docs.github.com/.../github-copilot-app/customize-github-copilot-app](https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app) |
+| 6 | Working with agent sessions (modes, models, quick chats, rubber duck, /chronicle) | [docs.github.com/.../github-copilot-app/agent-sessions](https://docs.github.com/en/copilot/how-tos/github-copilot-app/agent-sessions) |
+| 7 | Using automations | [docs.github.com/.../github-copilot-app/using-automations](https://docs.github.com/en/copilot/how-tos/github-copilot-app/using-automations) |
+| 8 | Working with canvas extensions | [docs.github.com/.../github-copilot-app/working-with-canvas-extensions](https://docs.github.com/en/copilot/how-tos/github-copilot-app/working-with-canvas-extensions) |
+| 9 | Using your own LLM models (BYOK) | [docs.github.com/.../github-copilot-app/use-byok-models](https://docs.github.com/en/copilot/how-tos/github-copilot-app/use-byok-models) |
+| 10 | About cloud and local sandboxes | [docs.github.com/en/copilot/concepts/about-cloud-and-local-sandboxes](https://docs.github.com/en/copilot/concepts/about-cloud-and-local-sandboxes) |
+
+---
+
+### Customization features — official docs
+
+| # | Topic | Link |
+|---|-------|------|
+| 11 | **Customization cheat sheet** (canonical file locations for every feature) | [docs.github.com/en/copilot/reference/customization-cheat-sheet](https://docs.github.com/en/copilot/reference/customization-cheat-sheet) |
+| 12 | About agent skills (open standard, project/personal locations) | [docs.github.com/en/copilot/concepts/agents/about-agent-skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) |
+| 13 | About custom agents (cloud agent) | [docs.github.com/en/copilot/concepts/agents/cloud-agent/about-custom-agents](https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-custom-agents) |
+| 14 | About hooks (events, \`.github/hooks/*.json\`, config format) | [docs.github.com/en/copilot/concepts/agents/hooks](https://docs.github.com/en/copilot/concepts/agents/hooks) |
+| 15 | Hooks reference | [docs.github.com/en/copilot/reference/hooks-reference](https://docs.github.com/en/copilot/reference/hooks-reference) |
+| 16 | About Copilot automations (triggers, tools, visibility, security) | [docs.github.com/en/copilot/concepts/agents/cloud-agent/about-automations](https://docs.github.com/en/copilot/concepts/agents/cloud-agent/about-automations) |
+| 17 | Response customization (custom instructions, \`AGENTS.md\`) | [docs.github.com/en/copilot/concepts/prompting/response-customization](https://docs.github.com/en/copilot/concepts/prompting/response-customization) |
+| 18 | MCP for Copilot | [docs.github.com/en/copilot/concepts/context/mcp](https://docs.github.com/en/copilot/concepts/context/mcp) |
+| 19 | Agent Skills open standard | [github.com/agentskills/agentskills](https://github.com/agentskills/agentskills) |
+
+---
+
+### Quick-reference by slide
+
+| Slide | Primary sources |
+|-------|-----------------|
+| 1 — What the app is | #1, #3, #4 |
+| 2 — Mental model | #1, #4, #6, #10 |
+| 3 — Repo setup / AGENTS.md | #5, #11, #17 |
+| 4 — Skills | #5, #12, #19 |
+| 5 — Custom agents & sub-agents | #5, #11, #13, #6 |
+| 6 — MCP & BYOK | #5, #9, #18, #2 |
+| 7 — Hooks | #14, #15, #11 |
+| 8 — Automations | #7, #16 |
+| 9 — End-to-end | #1, #6, #8 |
+| 10 — Anti-patterns | all of the above |
+
+---
+
+> All links verified against the public **github/app** repo and GitHub Copilot
+> documentation as of **June 24, 2026**. AI moves fast — if a detail looks off,
+> it may simply be later than that.
+`);
+
+// ══════════════════════════════════════════════════════════
+// SLIDE TITLES — for the picker overlay
+// ══════════════════════════════════════════════════════════
+const titles = ["0 — Doing It Right in the GitHub Copilot App", "1 — What the Copilot App Is", "2 — The Core Mental Model", "3 — Set Up Your Repo First", "4 — Skills in the App", "5 — Custom Agents & Sub-Agents", "6 — MCP Servers & Your Own Model", "7 — Hooks & Guardrails", "8 — Cloud Automations", "9 — A Correct End-to-End Run", "10 — Anti-Patterns", "11 — Key Takeaways", "Sources & Further Reading"];
+
+// ══════════════════════════════════════════════════════════
+// ENGINE — do not modify below this line
+// ══════════════════════════════════════════════════════════
+let current = 0;
+const deck = document.getElementById('deck');
+const counter = document.getElementById('counter');
+const progressFill = document.getElementById('progress-fill');
+const picker = document.getElementById('picker');
+const btnPrev = document.getElementById('btn-prev');
+const btnNext = document.getElementById('btn-next');
+const btnList = document.getElementById('btn-list');
+
+marked.setOptions({ breaks: true, gfm: true });
+
+slides.forEach((md, i) => {
+  const el = document.createElement('div');
+  el.className = 'slide' + (i === 0 ? ' active' : '');
+  el.innerHTML = '<div class="slide-inner">' + marked.parse(md) + '</div>';
+  deck.appendChild(el);
+});
+
+titles.forEach((t, i) => {
+  const d = document.createElement('div');
+  d.className = 'pick-item' + (i === 0 ? ' active' : '');
+  d.textContent = t;
+  d.addEventListener('click', () => { goTo(i); closePicker(); });
+  picker.appendChild(d);
+});
+
+function updateUI() {
+  const els = deck.querySelectorAll('.slide');
+  els.forEach((el, i) => el.classList.toggle('active', i === current));
+  counter.textContent = (current + 1) + ' / ' + slides.length;
+  progressFill.style.width = ((current / (slides.length - 1)) * 100) + '%';
+  btnPrev.disabled = current === 0;
+  btnNext.disabled = current === slides.length - 1;
+  picker.querySelectorAll('.pick-item').forEach((el, i) =>
+    el.classList.toggle('active', i === current));
+  deck.querySelector('.slide.active').scrollTop = 0;
+}
+
+function goTo(idx) {
+  if (idx < 0 || idx >= slides.length) return;
+  current = idx;
+  updateUI();
+}
+function next() { goTo(current + 1); }
+function prev() { goTo(current - 1); }
+function closePicker() { picker.classList.remove('open'); }
+
+btnPrev.addEventListener('click', prev);
+btnNext.addEventListener('click', next);
+btnList.addEventListener('click', () => picker.classList.toggle('open'));
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+    e.preventDefault(); next();
+  }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    e.preventDefault(); prev();
+  }
+  if (e.key === 'Escape') closePicker();
+  if (e.key === 'Home') { e.preventDefault(); goTo(0); }
+  if (e.key === 'End') { e.preventDefault(); goTo(slides.length - 1); }
+});
+
+document.addEventListener('click', (e) => {
+  if (!picker.contains(e.target) && e.target !== btnList) closePicker();
+});
+
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'dark',
+  themeVariables: {
+    primaryColor: '#1a73e8',
+    primaryTextColor: '#fff',
+    lineColor: '#58a6ff',
+    secondaryColor: '#161b22',
+    tertiaryColor: '#0d1117'
+  }
+});
+
+async function renderMermaid() {
+  const blocks = deck.querySelectorAll('pre code.language-mermaid');
+  for (let i = 0; i < blocks.length; i++) {
+    const pre = blocks[i].parentElement;
+    const code = blocks[i].textContent;
+    const id = 'mermaid-' + i;
+    try {
+      const { svg } = await mermaid.render(id, code);
+      const div = document.createElement('div');
+      div.className = 'mermaid';
+      div.innerHTML = svg;
+      pre.replaceWith(div);
+    } catch (err) {
+      console.warn('Mermaid render failed for block ' + i, err);
+    }
+  }
+}
+
+renderMermaid().then(() => updateUI());
+</script>
+</body>
+</html>
